@@ -6714,8 +6714,8 @@ function insVColar(){
       <label for="ins-texto">Cole aqui a mensagem</label>
       <textarea id="ins-texto" rows="9" placeholder="Cole a mensagem do grupo: ata da reunião, remessa de insumo, tarefas soltas, relato de chuva ou aplicação já baixada no Agro1.">${esc(insUI.texto||"")}</textarea>
       <p class="mut" style="font-size:.78rem;margin-top:6px">O app lê, diz o que entendeu e mostra tudo para conferir — nada é gravado antes de você mandar.</p>
-      <button class="btn sec mt" id="bt-ins-pdf">📎 Anexar relatório do Agro1 (PDF)</button>
-      <p class="mut" style="font-size:.74rem;margin-top:4px">O relatório "Aplicações de Insumos" do Agro1, com ou sem a mensagem. O app lê, casa cada linha com o boletim e mostra a conferência antes de gravar.</p>
+      <button class="btn sec mt" id="bt-ins-pdf">📎 Anexar PDF (Agro1 ou quadro)</button>
+      <p class="mut" style="font-size:.74rem;margin-top:4px">O relatório "Aplicações de Insumos" do Agro1, com ou sem a mensagem, ou o quadro "Planejamento cafeicultura" do escritório. O app lê e mostra tudo para conferir antes de gravar.</p>
     </div>`
     +cadItem("mensagens","","🗂️ Mensagens importadas",insMensagens().length?insMensagens().length+" mensagens guardadas com o texto original":"nenhuma mensagem importada ainda",insMensagens().length)
     +cadRodape(botaoAvanco("bt-ins-ler",{rotulo:"Ler a mensagem", falta:String(insUI.texto||"").trim()?"":"Cole a mensagem para o app ler"}));
@@ -7207,7 +7207,10 @@ async function erpLerBytes(buf, nome){
     paginas.push(tc.items.filter(i=>i.str && String(i.str).trim()).map(i=>({s:String(i.str), x:i.transform[4], y:i.transform[5], w:i.width||0})));
   }
   try{ doc.destroy(); }catch(e){}
-  return erpLerItens(paginas, nome||"");
+  const r=erpLerItens(paginas, nome||"");
+  /* v104: não sendo o relatório do Agro1, o PDF ainda pode ser o quadro do escritório (2.5) */
+  if(!r.ok) r.quadro=quadroLerPdf(paginas);
+  return r;
 }
 const ERP_TITULOS=[["dataIni",["datainicial","datainic","datainicio","data"]],["horaIni",["horai","horainicial","hora"]],["dataFim",["datafinal","datafim","data"]],
   ["horaFim",["horaf","horafinal","hora"]],["operacao",["operacao","operac"]],["insumo",["insumo","produto"]],["un",["un","unid"]],
@@ -7216,8 +7219,10 @@ const ERP_DATA_RE=/^\d{2}\/\d{2}\/\d{4}$/, ERP_HORA_RE=/^\d{2}:\d{2}(?::\d{2})?$
 const erpNumBR = s => { const t=String(s||"").trim(); if(!ERP_NUM_RE.test(t)) return null; return parseFloat(t.replace(/\./g,"").replace(",",".")); };
 const erpDataISO = d => { const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(d||"").trim()); return m?m[3]+"-"+m[2]+"-"+m[1]:""; };
 function erpHash(txt){ let h=0x811c9dc5; const s=String(txt||""); for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; } return ("0000000"+h.toString(16)).slice(-8); }
-function erpLerItens(paginas, nome){
-  /* 1) pedaços → linhas visuais (mesmo y, ±2,5 pt), da mais alta para a mais baixa, esquerda → direita */
+/* pedaços (x,y) → linhas visuais (mesmo y, ±2,5 pt), da mais alta para a mais baixa, esquerda →
+   direita. Função ÚNICA dos dois leitores de PDF por posição: o relatório do Agro1 (erpLerItens)
+   e o quadro do escritório (quadroLerPdf, v104). */
+function erpLinhasVisuais(paginas){
   const linhas=[];
   (paginas||[]).forEach((itens,p)=>{
     const ord=itens.slice().sort((a,b)=>(b.y-a.y)||(a.x-b.x));
@@ -7225,6 +7230,11 @@ function erpLerItens(paginas, nome){
     ord.forEach(it=>{ if(atual && Math.abs(atual.y-it.y)<=2.5){ atual.itens.push(it); } else { atual={p, y:it.y, itens:[it]}; linhas.push(atual); } });
   });
   linhas.forEach(l=>{ l.itens.sort((a,b)=>a.x-b.x); l.txt=l.itens.map(i=>i.s.trim()).join(" "); l.norm=erpNorm(l.txt); });
+  return linhas;
+}
+function erpLerItens(paginas, nome){
+  /* 1) pedaços → linhas visuais */
+  const linhas=erpLinhasVisuais(paginas);
   const textoTodo=linhas.map(l=>l.txt).join("\n");
   const semEmissao=linhas.filter(l=>!/emitid|pagina|página/i.test(l.txt)).map(l=>l.txt).join("\n");
   const base={ ok:false, arquivo:nome||"", texto:textoTodo.slice(0,ERP_TEXTO_MAX), hash:erpHash(erpNorm(semEmissao)) };
@@ -7331,6 +7341,59 @@ function erpLerItens(paginas, nome){
     if(Math.abs(s-totais.porInsumo[k])>0.05) avisos.push("A soma das linhas de "+ls[0].campos.insumo+" ("+insNumTxt(s)+") não fecha com o total do relatório ("+insNumTxt(totais.porInsumo[k])+")."); });
   const ops=[...new Set(cab.operacoes.concat(linhasOut.map(r=>r.campos.insumo?r.campos.operacao:"")).filter(Boolean))];
   return {...base, ok:true, cab:{...cab, operacoes:ops}, glebas, linhas:linhasOut, totais, somaArea, avisos, n:linhasOut.length};
+}
+
+/* ---------- (2.5) O QUADRO DO ESCRITÓRIO ANEXADO EM PDF (v104) ----------
+   Relatado pelo Nilo em 18/09/2026, com o print na mão: ele anexou o quadro "Planejamento
+   cafeicultura" de setembro em "📎 Anexar relatório do Agro1" e o app respondeu "Não reconheci
+   este relatório do Agro1". Não era defeito do leitor do quadro: era PORTA ERRADA. O quadro (v90)
+   só entrava colado como TEXTO, e o anexo só conhecia o relatório "Aplicações de Insumos".
+   Por que ler do PDF, e não mandar colar o texto: copiado como texto, a célula VAZIA simplesmente
+   some, e tudo que vem depois dela escorrega uma coluna. No quadro de 18/09 a coluna Nitrato está
+   vazia nas 12 fazendas e Phusion em 10 — colar o texto faria o KCl da Romaria entrar como Nitrato
+   e a Pulverização da Água Limpa como Sulf. Zinco, calado. Aqui a planilha é lida pela POSIÇÃO de
+   cada pedaço na página, como o relatório do Agro1 (2.2): a célula vazia continua vazia porque o
+   app olha ONDE a marca está, nunca quantas marcas a linha tem.
+   Devolve o MESMO texto em tabulação que a pessoa colaria — daí para a frente quem lê é o
+   quadroDetectar / quadroParsear da v90: nenhuma segunda pré-visualização, nenhuma regra nova,
+   nenhum status novo. Devolve "" quando o PDF não é um quadro (e aí nada é gravado).
+   A COR da planilha (verde OK · amarelo REALIZANDO · vermelho REALIZAR) não é lida de propósito:
+   nas 74 células do quadro de 18/09 ela repete exatamente a palavra, então a palavra já carrega
+   tudo — e cor é canal do farol (regra 4 do plano de safra), nunca fonte de dado. */
+function quadroLerPdf(paginas){
+  const linhas=erpLinhasVisuais(paginas);
+  if(!linhas.length) return "";
+  /* 1) a linha de títulos é a primeira que o cabeçalho da v90 reconhece (3+ rótulos conhecidos) */
+  let iCab=-1, cab=null;
+  for(let i=0;i<linhas.length && iCab<0;i++){
+    const h=quadroCabecalho(linhas[i].itens.map(it=>it.s.trim()).join("\t"));
+    if(h){ iCab=i; cab=h; }
+  }
+  if(iCab<0) return "";
+  /* 2) o centro de cada coluna vem do TÍTULO dela; o que vem antes é a coluna do nome da fazenda */
+  const tit=linhas[iCab].itens, ini=tit.length-cab.cols.length;
+  if(ini<1) return "";
+  const centros=cab.cols.map((c,k)=>({k, c:tit[ini+k].x+tit[ini+k].w/2}));
+  const nomeC=tit[0].x+tit[0].w/2;
+  const colDe=it=>{ const cx=it.x+it.w/2; let kk=-1, d=Math.abs(cx-nomeC);
+    centros.forEach(c=>{ const dd=Math.abs(cx-c.c); if(dd<d){ d=dd; kk=c.k; } }); return kk; };
+  /* 3) cada linha da página vira uma linha de texto em TABULAÇÃO; coluna sem pedaço sai VAZIA */
+  const soltas=[], fila=[];
+  linhas.forEach((l,i)=>{
+    if(i===iCab) return;
+    const cels=cab.cols.map(()=>[]), nm=[];
+    l.itens.forEach(it=>{ const k=colDe(it); (k<0?nm:cels[k]).push(it.s.trim()); });
+    const nome=nm.join(" ").trim();
+    if(nome && cels.some(c=>quadroStatusDe(c.join(" ")))) fila.push(nome+"\t"+cels.map(c=>c.join(" ").trim()).join("\t"));
+    else soltas.push(l.itens.map(it=>it.s.trim()).join(" "));   /* título, "Mês: 09/2026", data, rodapé */
+  });
+  if(!fila.length) return "";
+  /* as linhas soltas vêm TODAS antes da tabela, e a que traz a data do quadro vem primeiro: o
+     escritório imprime a data no RODAPÉ da página e o parser da v90 a procura nas 3 primeiras
+     linhas. Sem data, vale o dia da colagem, como no quadro colado (semData). */
+  const ehData=l=>/(?:^|[^\d\/])(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?![\d\/])/.test(l);
+  const cabTxt=tit.slice(0,ini).map(it=>it.s.trim()).join(" ")+"\t"+cab.cols.map(c=>c.rot).join("\t");
+  return soltas.filter(ehData).concat(soltas.filter(l=>!ehData(l)), cabTxt, fila).join("\n");
 }
 
 /* ---------- (2.1) SÓ A MENSAGEM: relato sem quantidade ----------
@@ -7709,6 +7772,14 @@ async function erpAnexarBytes(buf, nome){
   const el=document.getElementById("ins-texto"); if(el) insUI.texto=el.value;
   insUI.erp=leitura;
   if(!leitura.ok){
+    /* v104: antes de desistir, o quadro "Planejamento cafeicultura" do escritório (2.5). Ele segue
+       pela MESMA pré-visualização do quadro colado (v90) — o app só trocou a porta de entrada. */
+    if(leitura.quadro && quadroDetectar(leitura.quadro)){
+      insUI.erp=null; insUI.msg=""; insUI.texto=leitura.quadro;
+      insUI.tipo="ata"; insUI.lida=true;
+      insUI.auto={tipo:"ata", motivo:"quadro em matriz (fazenda × insumo)", frase:"é o quadro de planejamento do escritório, lido do PDF"};
+      insAbrirPrev(); insRender(); return leitura;
+    }
     /* layout não reconhecido: nada é gravado; o texto extraído vai para a trilha de mensagens */
     insRegistrarMensagem({texto:"📎 "+nome+" (não reconhecido)\n"+leitura.texto.slice(0,800), tipo:"", criados:[], descartados:0});
     insUI.erp=null; insUI.msg=leitura.motivo+" O texto extraído ficou guardado em Mensagens importadas; nada foi gravado.";
@@ -9818,7 +9889,7 @@ function impRodar(){
    ESTADO.md). Estado local: cadNav (pilha de telas, para o Voltar levar
    sempre ao nível anterior) e cadUI (busca, confirmação inline, "Salvo").
    ==================================================================== */
-const APP_VERSAO="v103";
+const APP_VERSAO="v104";
 let cadNav=[];
 let cadUI={ busca:"", filtro:"", confirma:"", flash:"", foco:"", form:null, novo:"", mais:false, zona:false, msg:"", saltos:false };
 const cadAtual=()=>cadNav[cadNav.length-1]||{v:"menu"};

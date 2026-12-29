@@ -121,7 +121,7 @@ const ok = (nome, passou, detalhe) => provas.push({ nome, ok: !!passou, detalhe:
 
 function servir(dir) {
   return new Promise(res => {
-    const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+    const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.pdf': 'application/pdf' };
     const srv = http.createServer((req, r) => {
       let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/index.html';
       const f = path.join(dir, p);
@@ -404,6 +404,42 @@ const tarefasDe = (page, fz) => page.evaluate(f => planTarefas().filter(t => t.u
     ok('Formato — células por ESPAÇO (vazia = "—"): as mesmas 62 células e as mesmas 10 unidades', qEsp.detecta && qEsp.preenchidas === 62 && qEsp.linhas.join() === q1.linhas.join(), `${qEsp.preenchidas} · ${qEsp.linhas.length} linha(s)`);
     const qSem = await lerQuadro(QUADRO.split('\n').filter(l => !/14\/09\/2026/.test(l)).join('\n'));
     ok('Sem data no texto: vale o dia da colagem (14/09/2026 no relógio do teste)', qSem.semData === true && qSem.data === '2026-09-14', qSem.data);
+
+    /* (v104) o quadro ANEXADO EM PDF: o arquivo REAL de 18/09/2026, lido pela posição na página.
+       É a prova de que a célula vazia continua vazia — colar o texto deste mesmo PDF escorrega as
+       colunas (o KCl da Romaria entraria como Nitrato), porque a célula vazia some na cópia. */
+    const pdf = fs.readFileSync(path.join(RAIZ, 'tests', 'fixtures', 'quadro-planejamento-cafeicultura-2026-09-18.pdf')).toString('base64');
+    const qPdf = await page.evaluate(async b64 => {
+      const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      const L = await erpLerBytes(u.buffer, 'quadro.pdf');
+      const txt = L.quadro || '', det = quadroDetectar(txt), p = det ? quadroParsear(txt) : null;
+      if (!p) return { agro1: L.ok, motivo: L.motivo, det };
+      const col = r => p.colunas.findIndex(c => c.rot === r);
+      const linha = n => p.linhas.find(l => l.nome === n);
+      const cel = (n, r) => { const l = linha(n); return l ? (l.valores[col(r)] || '') : '(linha ausente)'; };
+      return { agro1: L.ok, det, data: p.data, semData: p.semData,
+        colunas: p.colunas.map(c => c.rot), fora: p.fora,
+        linhas: p.linhas.map(l => l.nome + '→' + (l.unidade || '?') + (l.area ? '/' + l.area : '')),
+        preenchidas: p.linhas.reduce((s, l) => s + l.valores.filter(Boolean).length, 0),
+        vazias: p.linhas.reduce((s, l) => s + l.valores.filter(v => !v).length, 0),
+        nitrato: p.linhas.filter(l => l.valores[col('Nitrato')]).length,
+        phusion: p.linhas.filter(l => l.valores[col('Phusion')]).map(l => l.nome),
+        romariaKcl: cel('ROMARIA', 'KCl'), romariaNitrato: cel('ROMARIA', 'Nitrato'),
+        aguaPulv: cel('ÁGUA LIMPA', 'Pulverização'), aguaZn: cel('ÁGUA LIMPA', 'Sulf. Zinco'),
+        aguaPhusion: cel('ÁGUA LIMPA', 'Phusion') };
+    }, pdf);
+    ok('PDF do quadro — o leitor do Agro1 NÃO o reconhece (é outro documento) e o app tenta o quadro antes de desistir',
+      qPdf.agro1 === false && qPdf.det === true, 'Agro1 ok=' + qPdf.agro1 + ' · quadro=' + qPdf.det);
+    ok('PDF do quadro — as 8 colunas do escritório, na ordem da planilha', (qPdf.colunas || []).join('|') === 'Uréia|Nitrato|KCl|Phusion|Sulf. Manganês|Ácido Bórico|Sulf. Zinco|Pulverização', (qPdf.colunas || []).join(' | '));
+    ok('PDF do quadro — data 18/09/2026 lida do RODAPÉ da página (não é o dia da colagem)', qPdf.data === '2026-09-18' && qPdf.semData === false, qPdf.data + ' · semData=' + qPdf.semData);
+    ok('PDF do quadro — Marimbondo e Cristo Redentor fora do escopo; as outras 10 ligadas por id', qPdf.fora.length === 2 && qPdf.linhas.length === 10 && !qPdf.linhas.some(l => /→\?/.test(l)), qPdf.fora.join(' · ') + ' · ' + qPdf.linhas.length + ' linha(s)');
+    ok('PDF do quadro — 10 linhas × 8 colunas = 62 células preenchidas e 18 vazias', qPdf.preenchidas === 62 && qPdf.vazias === 18, `${qPdf.preenchidas} + ${qPdf.vazias}`);
+    ok('PDF do quadro — coluna Nitrato VAZIA nas 10 (célula vazia continua vazia; a coluna não some)', qPdf.colunas.includes('Nitrato') && qPdf.nitrato === 0, qPdf.nitrato + ' célula(s)');
+    ok('PDF do quadro — Phusion só em Água Limpa e Caxico', qPdf.phusion.length === 2 && /GUA LIMPA/.test(qPdf.phusion[0]) && /CAXICO/.test(qPdf.phusion[1]), qPdf.phusion.join(' · '));
+    ok('PDF do quadro — nada escorrega de coluna: Romaria KCl=em execução e Nitrato vazio (colando o texto, o KCl viraria Nitrato)',
+      qPdf.romariaKcl === 'realizando' && qPdf.romariaNitrato === '', 'KCl=' + qPdf.romariaKcl + ' · Nitrato="' + qPdf.romariaNitrato + '"');
+    ok('PDF do quadro — Água Limpa: Phusion e Pulverização a iniciar, Sulf. Zinco finalizado (colando o texto, a Pulverização viraria Sulf. Zinco)',
+      qPdf.aguaPhusion === 'realizar' && qPdf.aguaPulv === 'realizar' && qPdf.aguaZn === 'ok', 'Phusion=' + qPdf.aguaPhusion + ' · Pulv=' + qPdf.aguaPulv + ' · Zn=' + qPdf.aguaZn);
 
     /* nome desconhecido e produto desconhecido param na pré-visualização */
     const desc = await lerQuadro(QUADRO.replace('ROMARIA', 'FAZENDA NOVA').replace('Sulf. Zinco', 'Boro'));

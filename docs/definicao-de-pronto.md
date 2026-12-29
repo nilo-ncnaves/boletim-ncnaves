@@ -647,6 +647,20 @@ conferir — e colar a resposta no resumo:
     poluição, a tela "Planejamento › Conferir o quadro" entra na lista de
     Cadastros e o grupo 14 prova três chips por pergunta, nenhum campo,
     Gravar inativo → ativo no lugar, zero nativo, sem cobrança.
+    **(v104) O quadro ANEXADO EM PDF** entra pelo mesmo botão do relatório do
+    Agro1 e é lido pela POSIÇÃO na página (`quadroLerPdf`), nunca por linha
+    corrida: copiado como texto, o PDF perde as células vazias e as colunas
+    escorregam. Conferir, com o PDF REAL de 18/09/2026
+    (`tests/fixtures/quadro-planejamento-cafeicultura-2026-09-18.pdf`,
+    `teste_planejamento.cjs`): (m) o leitor do Agro1 recusa e o do quadro
+    aceita, sem o app desistir no meio; (n) as 8 colunas na ordem da planilha
+    e a data 18/09 lida do RODAPÉ da página (`semData` false); (o) 2 fazendas
+    fora do escopo e 10 ligadas por id, 62 preenchidas + 18 vazias, Nitrato
+    vazia nas 10 e Phusion só em Água Limpa e Caxico; (p) **nada escorrega de
+    coluna** — Romaria KCl = em execução com Nitrato vazio, e Água Limpa com
+    Phusion e Pulverização a iniciar e Sulf. Zinco finalizado. A COR
+    (verde/amarelo/vermelho) não é lida: repete a palavra, e cor é canal do
+    farol. Nenhuma tela nova, nenhuma coleção nova, nenhuma tabela nova.
 
 ## 19. Envio: a tela nunca diz "enviado" antes do banco confirmar (desde a v82)
 

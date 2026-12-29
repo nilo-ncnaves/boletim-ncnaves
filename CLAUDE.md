@@ -913,7 +913,16 @@ atividade é o CATÁLOGO (`PLAN_VINCULO`/`PLAN_SINONIMOS`), nunca a tela.
   Planejamento › Importar ata e pela porta única, detectada sozinha
   (`quadroDetectar`: 3+ rótulos de coluna conhecidos + linha com 2+ status;
   tab, "|" ou espaço), na MESMA pré-visualização — o parser da ata em blocos
-  não muda. OK → finalizado · REALIZANDO → em execução · REALIZAR → a
+  não muda. **Desde a v104 entra também ANEXADO EM PDF**, pelo mesmo botão
+  do relatório do Agro1 ("📎 Anexar PDF (Agro1 ou quadro)"): não sendo o
+  relatório do Agro1, o app tenta o quadro pela função ÚNICA `quadroLerPdf`,
+  que lê a planilha pela POSIÇÃO de cada pedaço na página (como o leitor do
+  Agro1) e devolve o MESMO texto em tabulação que a pessoa colaria — daí
+  para a frente tudo é o da v90. **Ler por posição não é capricho:** copiado
+  como TEXTO, o PDF perde as células vazias e todo o resto escorrega uma
+  coluna (no quadro de 18/09/2026, com Nitrato vazia nas 12 fazendas, o KCl
+  da Romaria entraria como Nitrato). A COR da planilha nunca é lida: ela
+  repete a palavra, e cor é canal do farol (regra 4 do plano de safra). OK → finalizado · REALIZANDO → em execução · REALIZAR → a
   iniciar; **célula vazia não cria nem altera nada** (ausência de informação
   nunca é informação); o quadro não traz prazo, então a tarefa criada nasce
   ⏸️ cinza. Entra na rodada do mês da DATA do quadro (nunca rodada paralela;

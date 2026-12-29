@@ -82,6 +82,82 @@ painel; talhões tipo ESTRUTURA aparecem em todas as unidades irmãs.
   de DIRETORIA (LG-9351) e ADMIN (AD-4786) foram substituídos pelo
   formato novo — esses aparelhos pedem o código novo uma vez.
 
+## Quadro do escritório anexado em PDF (v104) — porta errada, não leitor errado
+
+**O relato.** 18/09/2026, iPhone: o Nilo anexou o quadro "Planejamento
+cafeicultura" de setembro em "📎 Anexar relatório do Agro1 (PDF)" e o app
+respondeu **"Não reconheci este relatório do Agro1. O texto extraído ficou
+guardado em Mensagens importadas; nada foi gravado."**
+
+**A causa.** Não era defeito do leitor do quadro (v90) e nem do leitor do
+Agro1 (v96): era **porta errada**. O botão de anexo só conhecia o relatório
+"Aplicações de Insumos" — confere o título e a linha de títulos das colunas e,
+não achando as duas, para. O quadro, que o app sabe ler desde a v90, só
+entrava **colado como texto**. O rótulo do botão era o que induzia ao erro.
+
+**Por que ler do PDF, e não mandar colar o texto.** Copiado como texto, a
+célula VAZIA some e tudo que vem depois dela escorrega uma coluna. No quadro
+real de 18/09 a coluna **Nitrato está vazia nas 12 fazendas** e **Phusion em
+10** — 74 células preenchidas e 22 vazias. Colando o texto daquele PDF, o app
+leria (medido no próprio app, antes do conserto):
+
+| Fazenda | No papel | O app entenderia |
+| --- | --- | --- |
+| ÁGUA LIMPA | Phusion = REALIZAR | **KCl** = REALIZAR |
+| ÁGUA LIMPA | Pulverização = REALIZAR | **Sulf. Zinco** = REALIZAR |
+| ROMARIA | KCl = REALIZANDO | **Nitrato** = REALIZANDO |
+| ROMARIA | Pulverização = REALIZAR | **Ácido Bórico** = REALIZAR |
+
+Tarefa de insumo errado, calada. O quadro de prova da v90 não sofria disso
+porque escrevia "—" nas células vazias; o PDF não escreve nada.
+
+**O que é agora.** O mesmo botão (rótulo **"📎 Anexar PDF (Agro1 ou quadro)"**)
+recebe os dois documentos. Não sendo o relatório do Agro1, o app tenta o
+quadro pela função ÚNICA `quadroLerPdf(paginas)` (index.html, bloco 2.5), que
+lê a planilha **pela POSIÇÃO de cada pedaço na página** — a mesma técnica do
+leitor do Agro1 (2.2), agora numa função de linhas visuais compartilhada
+(`erpLinhasVisuais`). A célula vazia continua vazia porque o app olha ONDE a
+marca está, nunca quantas marcas a linha tem.
+- **Devolve o MESMO texto em tabulação que a pessoa colaria**, e daí para a
+  frente quem lê é o `quadroDetectar` / `quadroParsear` da v90: nenhuma
+  segunda pré-visualização, nenhum status novo, nenhuma regra nova, nenhuma
+  tela nova, nenhuma coleção `D.` nova, nenhuma tabela nova no Supabase e
+  nenhuma chamada nova. A conciliação (Atualiza · Sem mudança · Criar · Só na
+  ata), o bloco "❓ é a mesma tarefa?", o de-para por id e a idempotência são
+  os da v90, byte a byte.
+- **O texto convertido aparece no campo de colar**, então a pessoa vê
+  exatamente o que o app leu antes de qualquer gravação.
+- **A data do quadro vem do rodapé.** O escritório imprime a data no pé da
+  página e o parser da v90 procura nas 3 primeiras linhas: a conversão põe a
+  linha com data à frente das outras linhas soltas. Sem data, vale o dia da
+  colagem (`semData`), como no quadro colado.
+- **A COR não é lida, de propósito.** Nas 74 células do quadro de 18/09 o
+  verde/amarelo/vermelho repete exatamente a palavra (OK = verde 38 ·
+  REALIZANDO = amarelo 17 · REALIZAR = vermelho 19), então a palavra já
+  carrega tudo — e cor é canal do farol (regra 4 do plano de safra), nunca
+  fonte de dado.
+- **Fora do escopo continua fora:** Marimbondo e Cristo Redentor saem pelo
+  de-para da ata, sem perguntar.
+- Os botões "📎 Anexar relatório do Agro1" de Cadastros › Insumos › Baixas do
+  Agro1 **não** mudaram de rótulo: ali a tela é só do Agro1.
+
+**Provas.**
+- `node scripts/teste_planejamento.cjs` → 132 ✅ · 1 ❌ (o ❌ é herdado e
+  anterior: "De-para da ata — 23 nomes ligados" mede 25, porque o de-para
+  cresceu depois da v93 sem a prova ser atualizada; o mesmo ❌ aparece no
+  main). As 9 provas novas usam o **PDF real** de 18/09/2026, agora em
+  `tests/fixtures/quadro-planejamento-cafeicultura-2026-09-18.pdf`: o leitor
+  do Agro1 recusa e o do quadro aceita; as 8 colunas na ordem; data 18/09 do
+  rodapé; 2 fora do escopo e 10 ligadas por id; 62 preenchidas + 18 vazias;
+  Nitrato vazia nas 10; Phusion só em Água Limpa e Caxico; e as duas provas de
+  que **nada escorrega de coluna** (Romaria e Água Limpa).
+- `node scripts/teste_insumos.cjs` → 164 ✅ · 0 ❌ (igual ao main): o leitor do
+  Agro1 ficou intacto depois de extrair `erpLinhasVisuais`.
+- `node scripts/checar-poluicao.cjs` → 848 ✅ · 42 ❌, **idêntico ao main**;
+  nenhum ❌ novo.
+- `scripts/regressao_render.cjs` main × v104: telas do gerente, pós-colheita,
+  confinamento e Diretoria idênticas.
+
 ## Confinamento (v103) — revisão de especialista: o cocho é do curral, travas, registros leves e indicadores
 Avaliação do módulo da v102 feita em 07/10/2026 do ponto de vista de gestão de
 confinamento de gado de corte, entregue numa versão só, a pedido do Nilo. Nada de
