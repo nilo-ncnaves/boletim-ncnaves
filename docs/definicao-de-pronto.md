@@ -1168,3 +1168,33 @@ passou a medir o cartão colapsado na tela do relatório narrativo.
 `scripts/regressao_render.cjs` contra `origin/main`: gerente das três
 atividades, pós-colheita, apontamento e painel da Diretoria idênticos; só
 `vRelatorios` e as duas telas novas mudam.
+
+## 29. Ordem de serviço de máquina: número do banco, envio só em PDF (desde a v104)
+Regra em CLAUDE.md, item c23. Toda tarefa que mexer na OS confere:
+1. **Portas:** o cartão "Ordem de serviço" é o primeiro da tela de atividades
+   (acima do Café); as três casas têm o MESMO botão (`portaOS()`); a Diretoria
+   (só leitura) não vê e a tela "os" não abre para ela. Decisão pelo catálogo
+   `ACOES_PERFIL.os_maquina`, nunca por `if(papel)`.
+2. **Cinco coisas e nada mais:** número da máquina, dia automático, parada
+   SIM/NÃO, o que quebrou, nome. Na tela só três campos (`os-maq`,
+   `os-defeito`, `os-nome`) e, para quem enxerga várias fazendas, a lista
+   "Qual fazenda?". Nenhum `input type=date`.
+3. **Validação silenciosa (item 13):** "Enviar OS" nasce inativo, diz a
+   próxima ação e ativa no lugar; conferência pelo diálogo único, dois botões
+   neutros ("Revisar" · "Enviar OS").
+4. **Número só do banco (item 19):** a fila (tipo "os") chama
+   `os_maquina_abrir` com `{p_id, p_payload}`, sem `Prefer`, e lê o inteiro;
+   repetir a fila não duplica. Sem número, a tela diz que a OS está guardada e
+   o botão do WhatsApp fica inativo; com número, ativa NO LUGAR.
+5. **Só PDF:** o envio é `navigator.share({files:[arquivo]})` — sem `text`,
+   sem `title` — ou o download do arquivo com a explicação. Proibido `wa.me` e
+   qualquer resumo em texto. O PDF abre no `vendor/pdfjs` com 1 página A5, o
+   número, a máquina e o defeito com acento; texto longo continua inteiro,
+   dentro da folha.
+6. **Nenhum teste chama a função de verdade:** cada chamada com id novo gasta
+   um número real de OS. O banco é simulado dentro da página.
+
+Conferência: `node scripts/teste_os.cjs` (52 provas) e
+`scripts/checar-poluicao.cjs`, grupo "22. Ordem de serviço de máquina";
+`scripts/regressao_render.cjs` contra `origin/main`: só a tela de atividades,
+as casas (botão novo) e o número da versão mudam.

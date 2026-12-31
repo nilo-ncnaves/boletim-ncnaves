@@ -4,7 +4,7 @@ Fotografia atual do Boletim NCNaves. TODA tarefa que mudar
 comportamento, catálogo, chave ou versão DEVE atualizar este arquivo
 no mesmo pull request (regra no CLAUDE.md).
 
-**Versão atual: v103** (rodapé da tela inicial + cache do sw.js).
+**Versão atual: v104** (rodapé da tela inicial + cache do sw.js).
 
 ## Unidades operacionais (fazenda física + atividade)
 - ☕ Café: Água Limpa (f01), Rio Preto-Lagamar — Café (f03c),
@@ -81,6 +81,96 @@ painel; talhões tipo ESTRUTURA aparecem em todas as unidades irmãs.
   dentro (migração automática do acesso gravado); os códigos antigos
   de DIRETORIA (LG-9351) e ADMIN (AD-4786) foram substituídos pelo
   formato novo — esses aparelhos pedem o código novo uma vez.
+
+## Ordem de serviço de máquina (v104) — uma atividade a mais, número do banco, envio só em PDF
+Pedido do Nilo em 30/12/2026: o funcionário abre a OS de máquina pelo app e
+manda para a oficina pelo WhatsApp. Regra permanente em CLAUDE.md, item c23;
+checagem em docs/definicao-de-pronto.md, item 29.
+- **Portas.** Na tela "Qual é a sua atividade?" o cartão **🔧 Ordem de
+  serviço** ("OS de máquina para a oficina") é o PRIMEIRO, acima do Café.
+  Quem tem código de uma unidade cai direto na casa e nunca vê essa tela:
+  por isso as três casas (gerente, pós-colheita, confinamento) têm o MESMO
+  botão `portaOS()` — "🔧 Ordem de serviço de máquina" — logo acima de
+  "Trocar fazenda". Quem vê é decidido pelo catálogo (`ACOES_PERFIL.os_maquina`:
+  código que não é só leitura e tem ao menos uma unidade no escopo); para a
+  Diretoria (só leitura) fica oculto. Como cada código chega:
+  **unidade** → casa → botão (1 toque); **ATV:\*** → lista de unidades → casa
+  → botão; **MIX** e **ADMIN** → cartão na tela de atividades (e o botão na
+  casa, depois de escolher uma unidade); **DIRETORIA** → não vê.
+- **Navegação** (`osNav`): tela da OS (botão "Abrir OS" + lista) › pedido |
+  OS aberta. "‹ Voltar" sobe um degrau e sai para a tela de onde a pessoa
+  veio (`abrirModulo` / `voltarDoModulo`, c20).
+- **De qual fazenda saiu.** Sem campo quando o código enxerga uma fazenda-mãe
+  só (`maeDe`): usa a dela. Com mais de uma (ADMIN, ATV:\*), o pedido pergunta
+  "Qual fazenda?" na lista nativa das fazendas-mãe sem repetição (Vereda uma
+  vez, não três); vem escolhida a fazenda da casa aberta ou a da última OS do
+  aparelho (`bdf:osFz`). Grava `unidadeId` = id da fazenda-mãe e `fazendaNome`.
+- **O pedido tem cinco coisas e nada mais:** número da máquina (teclado
+  numérico; se bate com `D.maquinas` pelo `codDe`, mostra o nome como
+  conferência e guarda `maquinaId`/`maquinaNome`; número fora do cadastro é
+  aceito sem aviso), dia (hoje em Brasília, automático, só mostrado), "A
+  máquina está parada?" (chips SIM · NÃO), "O que quebrou" (texto livre, até
+  600 caracteres, dica "Do seu jeito. Exemplo: pino do engate") e "Seu nome"
+  (lembrado em `bdf:osNome`; na primeira OS vem o nome do boletim). O pedido
+  começado fica em `bdf:rascos`.
+- **Enviar OS** é botão de avanço (c10): nasce inativo e diz a próxima ação
+  ("Digite o número pintado na máquina", "Marque se a máquina está parada",
+  "Escreva o que quebrou", "Escreva o seu nome"); ativa no lugar. Antes de
+  gravar, conferência pelo diálogo único (`perguntar`, "Revisar" · "Enviar
+  OS", sem destaque, o pedido nos detalhes) — depois de enviada a OS não é
+  editada nem apagada nesta versão. **Confirmações do app: 20 → 21** (uma
+  nova, pedida na tarefa; se o Nilo preferir sem ela, sai com uma linha).
+- **Rede de segurança da OS órfã.** No começo de cada rodada de envio
+  (`syncEnviar`, mesmo com a fila vazia), toda OS de `osLista()` sem número
+  que não esteja na `syncFila` volta para a fila (tipo `"os"`) — cobre o
+  aparelho que fechou entre gravar a OS e enfileirá-la. OS vinda do banco
+  sempre tem número, então só as locais entram; o mesmo id devolve o mesmo
+  número, sem duplicar.
+- **Número é do banco (c16).** A OS é gravada no aparelho (`D.osMaquina`, id
+  do aparelho) e entra na MESMA fila offline, tipo novo `"os"`. Na fila, esse
+  tipo chama a função `os_maquina_abrir` (POST `/rest/v1/rpc/…`, corpo
+  `{p_id, p_payload}`, sem `Prefer`) em vez do POST de tabela; a resposta é o
+  número, gravado em `numero` junto do recibo `sincEm`. Sem resposta ou com
+  recusa, fica na fila (`http`, `tent`) e tenta de novo nas três chances de
+  sempre. Repetir não duplica: o banco devolve o mesmo número para o mesmo id.
+- **Sem número, nada de WhatsApp.** A tela mostra "OS aguardando número" e o
+  indicador de envio — o MESMO `faixaEnvio`, agora com registro e substantivo
+  vindos de quem chama (`{t:"os", reg, rotulo, plural, enviado, nota}`):
+  "⏳ Aguardando internet (1 OS na fila) … O número da OS sai quando o celular
+  pegar sinal" + "🔄 Tentar enviar agora". O botão "📲 Enviar no WhatsApp"
+  nasce inativo e ativa NO LUGAR quando o número chega (`osRepintar`); com
+  número, "OS nº 0012" em destaque (4 dígitos; passa de 9999 sem quebrar).
+- **Lista** das OS das fazendas do aparelho, da mais nova para a mais antiga:
+  número, máquina, dia, prévia de UMA linha do defeito (o texto inteiro mora
+  na tela da OS) e "Enviar PDF" para mandar de novo. Vinte mais novas +
+  "＋N mais antigas"; busca quando passa de 12; carregando / erro / vazio pela
+  função única (`htmlEstado`). `baixarOS` (molde do `baixarConfinamento`) lê
+  as 200 mais recentes das fazendas do escopo — a lista é a mesma em outro
+  aparelho da fazenda e o Administrador vê todas; registro local na fila vence.
+- **PDF — o único formato de envio.** `osPdf(o)`: gerador mínimo escrito no
+  próprio index.html (PDF 1.4, Helvetica e Helvetica-Bold em WinAnsi, uma
+  página A5 em pé, síncrono, sem biblioteca), reproduzindo a OS em papel:
+  cabeçalho com "Nº DA OS", passo 1 preenchido pelo app, passos 2 (oficina:
+  Pedido, Extra 1–3, TOTAL) e 3 (quem recebe a peça: Nome, Peça velha voltou,
+  Ficou bom, Não ficou) em branco para a caneta, rodapé "OS aberta pelo
+  aplicativo Boletim em dd/mm/aaaa HH:MM". Texto longo quebra por palavra e, se
+  preciso, diminui o corpo — nunca vaza da moldura nem some. Arquivo
+  `OS-0012-maquina-45.pdf`. `osMandarPdf`: `navigator.share({files:[arquivo]})`
+  SÓ com o arquivo (sem text, sem title); aparelho que não compartilha arquivo
+  baixa o PDF e a tela explica como anexar. **Nenhum caminho de texto** (nada
+  de wa.me, nada de share com text).
+- **Emoji novo:** 🔧 no cartão e no botão da casa (o Nilo troca se quiser).
+- **Banco:** `sql/061-os-maquina.sql` — JÁ APLICADO em 30/12/2026 (tabela
+  `os_maquina` + função `os_maquina_abrir`); o arquivo é só o registro.
+- **O que ficou de fora (sugestões, não construídas):** registrar no app a
+  volta da peça (passo 3), cancelar OS por status, lista de OS no painel da
+  Diretoria. Ver PENDÊNCIAS.
+- **Provas:** `node scripts/teste_os.cjs` (52 provas, sem rede, banco
+  simulado — nenhum teste chama a função de verdade, porque cada chamada com
+  id novo gasta um número real); `scripts/checar-poluicao.cjs`, grupo "22.
+  Ordem de serviço de máquina"; `scripts/regressao_render.cjs` contra
+  `origin/main`: boletim, apontamento, painel e Cadastros idênticos — mudam só
+  a tela de atividades (cartão novo), as casas (botão novo) e o número da versão.
 
 ## Confinamento (v103) — revisão de especialista: o cocho é do curral, travas, registros leves e indicadores
 Avaliação do módulo da v102 feita em 07/10/2026 do ponto de vista de gestão de
@@ -3160,6 +3250,13 @@ Os PADRÕES DE TELA viraram lei da casa no CLAUDE.md (a: boletim em 3
 passos; b: P1–P10 dos cadastros; c: nada de uma atividade na tela de
 outra; d: DEFINIÇÃO DE PRONTO). A medição é de
 `scripts/checar-poluicao.cjs` (sem rede, 390 × 844 px). Medição vigente,
+v104, 31/12/2026: **870 ✅ · 42 ❌** — os mesmos 42 ❌ herdados (o `origin/main`
+da v103 mede 848 ✅ · 42 ❌ com o mesmo script, no mesmo dia), nenhum novo. A v104
+acrescentou o grupo "22. Ordem de serviço de máquina" (10 ✅) e quatro telas à
+medição (lista vazia, pedido, OS aberta sem número, lista com uma OS — todas ✅
+em altura, cabeçalho com voltar, ação principal no rodapé e padrão visual: as
+telas da OS vivem no embrulho `.os-tela`, sem canto arredondado, sem sombra e com
+toque ≥ 44 px; o botão novo das casas, `.os-porta`, também). Medição anterior,
 v103, 07/10/2026: **848 ✅ · 42 ❌** — os mesmos 42 ❌ herdados (o `origin/main`
 da v102 mede 845 ✅ · 42 ❌ com o mesmo script, no mesmo dia), nenhum novo. A v103
 acrescentou 3 checagens ao grupo "21. Confinamento" (diário por curral; "Algo fora
@@ -3418,6 +3515,12 @@ Colunas: fechada por padrão · ao abrir só lista + ＋ · 3 passos após ＋
       campos).
   - Ocorrências e sanidade: seção REMOVIDA na v101 (o ❌ herdado do "＋"
     saiu junto).
+- 🔧 Ordem de serviço de máquina (v104) — tela da OS (lista vazia e com OS)
+  ✅ (≤ 2 telas; lista > 12 com busca; vazio pela função única) · pedido ✅
+  (medido como Cadastros: cabeçalho fixo com "‹", "Enviar OS" fixo no rodapé e
+  visível sem rolar, 3 campos + 2 chips, nenhum `input type=date`) · OS aberta
+  ✅ (botão do WhatsApp inativo sem número, ativa no lugar) · padrão visual ✅
+  (sem raio, sem sombra, toque ≥ 44 px) · porta nas casas ✅ (um botão, 54 px).
 - 🐃 Confinamento (f22f, v102) — casa sem lote e com lote ✅ (≤ 2 telas;
   régua de 7 dias ✅; "Preencher diário" inativo sem lote, com a próxima
   ação ✅); Entrada de lote: ao abrir só os chips de curral ✅ · curral →
@@ -3576,6 +3679,16 @@ CSS-base) e precisa de decisão do Nilo** — até lá, tela nova usa as
 classes `cad-*` e não acrescenta raio/sombra/pílula novos.
 
 ## PENDÊNCIAS
+- **Ordem de serviço (v104) — sugestões para as próximas versões, não
+  construídas:** (1) registrar no app a volta da peça (passo 3 da OS em papel:
+  peça velha voltou, ficou bom / não ficou); (2) cancelar OS por status
+  (nunca apagar — a coluna `status` já existe em `os_maquina`); (3) lista de OS
+  no painel da Diretoria (hoje a Diretoria, só leitura, não vê a OS).
+- **Ordem de serviço (v104) — decisões tomadas sem o Nilo, para ele
+  confirmar:** emoji 🔧; conferência antes de enviar (confirmações 20 → 21);
+  limite de 600 caracteres em "O que quebrou"; o botão das casas fica logo
+  acima de "Trocar fazenda"; a fazenda da última OS vem escolhida para quem
+  enxerga várias.
 - **Confinamento (v103) — contagem do diário: aceita pelo Nilo em 07/10/2026**
   (31 campos com 5 lotes em 4 currais, +41 % sobre a v102; obrigatórios +20 %).
   Se o gerente reclamar do tamanho do diário, a saída já estudada é recolher a

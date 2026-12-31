@@ -122,6 +122,13 @@ por CURRAL (cf_diario.payload.currais[]) e por lote (payload.lotes[], com o
 curral do dia); o sql/060 só recria a visão vw_cf_diario_lote (lê os dois
 formatos, colunas novas no fim, nenhuma removida) e cria a função de leitura
 cf_num. Nenhum diário gravado é reescrito.
+Desde a v104: os_maquina e a função os_maquina_abrir (sql/061; ordem de
+serviço de máquina — JÁ APLICADO em 30/12/2026). O app LÊ a tabela e só
+escreve pela função, na mesma fila offline dos boletins (tipo "os"): a
+função devolve o número da OS (último + 1) e, repetida com o mesmo id,
+devolve o MESMO número. Sem policy de insert/update/delete: POST direto na
+tabela é recusado. Nunca chamar a função em teste — cada chamada com id novo
+gasta um número real de OS.
 Desde out/2026 (projeto "Solinftec na gestão", sql/solinftec-gestao/; o
 app não lê): solinftec_hora (trancada), maquinas, solinftec_nucleo,
 solinftec_operadores (trancada), faixas_operacao, taxa_manutencao,
@@ -181,6 +188,9 @@ fazenda-mãe Vereda) com perfil próprio "Gerente de Confinamento"
 (CF-VER-2026-01), nunca o curral; o FarmTell Beef cuida do trato e o app
 registra o que ele não captura. Catálogo em docs/catalogos-por-atividade.md,
 seção CONFINAMENTO.
+Desde a v104 qualquer perfil que preenche (gerente, pós-colheita,
+confinamento, escritório) abre a ORDEM DE SERVIÇO DE MÁQUINA (🔧; item c23);
+a Diretoria, só leitura, não vê.
 
 ## Plano de safra (regras permanentes desde a v52)
 O plano do agrônomo (Salvino) entra no app SÓ como referência e
@@ -1298,6 +1308,31 @@ aparecem na mesma lista.**
   e `scripts/checar-poluicao.cjs`, grupo "20. Relatórios em três níveis"
   (o grupo 8 da v68 passou a medir o cartão colapsado na tela do relatório
   narrativo); detalhe em docs/definicao-de-pronto.md, item 28.
+
+### c23) Ordem de serviço de máquina: número do banco, envio só em PDF (desde a v104)
+Decisões do Nilo em 30/12/2026. A OS é "uma atividade a mais": mesmo
+processo de preenchimento e envio do boletim, cartão ACIMA do Café na tela de
+atividades e a mesma porta (`portaOS()`) nas três casas.
+- **A conta é da máquina**, não da fazenda: o que identifica é o número
+  pintado nela; a fazenda (sempre a fazenda-mãe, por id) entra só como "de
+  onde a OS saiu".
+- **O pedido tem cinco coisas e nada mais** (número da máquina, dia
+  automático, parada SIM/NÃO, o que quebrou, quem pediu). Formulário para a
+  roça leva "só o que é importante para a gestão": campo novo na OS só com
+  pedido do Nilo.
+- **Quem numera é o banco** (`os_maquina_abrir`), nunca o aparelho. Sem o
+  número a OS não pode ser mandada: o botão do WhatsApp nasce inativo e ativa
+  no lugar (c10, c16).
+- **Envio SÓ em PDF.** Proibido qualquer caminho de texto para a OS:
+  `wa.me?text=`, `navigator.share` com `text` ou `title`, resumo copiável. O
+  PDF é gerado no aparelho por `osPdf` (sem biblioteca, síncrono — o iPhone
+  exige o gesto do toque) e vai por `navigator.share({files:[…]})`; aparelho
+  que não compartilha arquivo BAIXA o PDF e a tela explica como anexar.
+- **OS enviada não se edita nem se apaga** (cancelar, quando existir, é
+  status). Por isso o envio tem a conferência do diálogo único.
+- Conferência: `node scripts/teste_os.cjs` (banco simulado, sem rede) e
+  `scripts/checar-poluicao.cjs`, grupo "22. Ordem de serviço de máquina";
+  detalhe em docs/definicao-de-pronto.md, item 29.
 
 ### d) DEFINIÇÃO DE PRONTO (obrigatória antes de abrir qualquer PR)
 Versão detalhada em docs/definicao-de-pronto.md.

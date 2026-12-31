@@ -387,6 +387,15 @@ hr.sep{border:none;border-top:1px solid var(--linha);margin:14px 0}
 .perfil-btn{display:flex;align-items:center;gap:12px;width:100%;background:var(--cartao);border:1.5px solid var(--linha);border-radius:var(--raio);padding:16px;margin-bottom:10px;text-align:left;min-height:72px;box-shadow:var(--sombra)}
 .perfil-btn .ava{width:44px;height:44px;border-radius:50%;background:var(--verde-claro);display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex:none}
 .perfil-btn b{display:block}
+/* v104: ordem de serviço de máquina — número em destaque e prévia de UMA linha do defeito na lista */
+.os-num{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:1.7rem;font-weight:700;line-height:1.2}
+.os-previa{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#os-lista li{display:flex;align-items:center;gap:8px}
+#os-lista li>.linha-flex{flex:1;min-width:0}
+#os-lista li>.btn.mini{flex:none;min-height:44px}
+.os-tela .cartao,.os-tela .aviso,.os-tela input,.os-tela select,.os-tela textarea,.os-tela button,.os-tela .chip{border-radius:0;box-shadow:none}
+.os-tela button,.os-tela .btn.mini,.os-tela .btn-topo{min-height:44px}
+.btn.os-porta{border-radius:0;box-shadow:none}
 @media print{
   .topo,.rodape,.btn,.filtros,.no-print{display:none!important}
   body{background:#fff}
@@ -1257,6 +1266,9 @@ async function carregarTudo(){
   window.addEventListener && window.addEventListener("online", ()=>syncTudo());
   setTimeout(()=>syncTudo(), 800);
   nomeRespLembrado = await Persist.get("bdf:nomeResp") || "";
+  /* v104: OS de máquina — nome de quem pede, fazenda da última OS e o pedido começado ficam no aparelho */
+  try{ osNomeLembrado = await Persist.get("bdf:osNome") || ""; osFzLembrada = await Persist.get("bdf:osFz") || "";
+    const ro=await Persist.get("bdf:rascos"); if(ro) osRasc=JSON.parse(ro); }catch(e){}
   try{ const rp=await Persist.get("bdf:rascpos"); if(rp){ rascunhoPos=JSON.parse(rp);
     if(rascunhoPos && !rascunhoPos.secadores){ rascunhoPos.secadores=rascunhoPos.secador?[rascunhoPos.secador]:[{lote:"",temp:"",horas:"",fim:"",umidade:"",obs:""}];
       rascunhoPos.beneficios=rascunhoPos.beneficio?[rascunhoPos.beneficio]:[{lote:"",sacas:"",obs:""}];
@@ -1423,6 +1435,9 @@ const ACOES_PERFIL={
   tarefa_prazo:         {pode:()=>!(sessao && sessao.papel==="gerente"), visivel:()=>false},
   tarefa_meta:          {pode:()=>!(sessao && sessao.papel==="gerente"), visivel:()=>false},
   colar_whatsapp:       {pode:()=>podePainel(), visivel:()=>false},
+  /* v104: ordem de serviço de máquina — abre quem preenche alguma coisa (código que não é só leitura e tem ao menos uma
+     unidade no escopo); para a Diretoria (só leitura) fica OCULTA. Aprovação do Nilo: o próprio pedido de 30/12/2026. */
+  os_maquina:           {pode:()=>!soLeitura() && unidadesPermitidas().length>0, visivel:()=>false},
   escritorio:           {pode:()=>podeCadastros(), visivel:()=>false},
   cadastros_painel:     {pode:()=>!!sessao && sessao.papel==="admin", visivel:()=>!!sessao && sessao.papel==="proprietario", papel:"Ação do escritório (administrador)"},
   corrigir_boletim:     {pode:c=>!!sessao && (sessao.papel==="gerente"||sessao.papel==="conf") && !!c.prazo, visivel:()=>!!sessao && sessao.papel!=="gerente" && sessao.papel!=="conf", papel:"Ação do gerente (até 48 h após o envio)"},
@@ -3612,6 +3627,7 @@ function ir(tela, arg, manterScroll){
   /* portaria: sem código válido nada abre; cada tela respeita o escopo do código */
   if(!acesso) tela="codigo";
   else if((tela==="cadastros"||tela==="importar"||tela==="unidplano") && !podeCadastros()) tela = podePainel()?"painel":"entrada";
+  else if(tela==="os" && !acaoOk("os_maquina")) tela = podePainel()?"painel":"entrada";   /* v104 */
   else if(["painel","painelun","relatorio","historico","relatorios","reltextos","relnumeros","farois","farol","planejamento","colar"].includes(tela) && !podePainel()) tela="entrada";
   /* v77: ritual que se abre sozinho — na sexta (fechar a semana) e do dia 10 em diante (ata da
      reunião), a porta da Diretoria/Escritório é a tela curta do ritual. Pulável; o "pulado" vale
@@ -3650,6 +3666,7 @@ function ir(tela, arg, manterScroll){
   else if(tela==="farois") app.innerHTML = vFarois();
   else if(tela==="farol") app.innerHTML = vFarol(arg);
   else if(tela==="ajuda") app.innerHTML = vAjuda();
+  else if(tela==="os") app.innerHTML = vOS();   /* v104: ordem de serviço de máquina */
   ligarEventos(tela, arg);
   ajustarTextosLongos();   /* v68: prévia dos textos longos (reticências e "ler texto completo" só se transbordar) */
   pintarSelecoes();        /* v74: chips removíveis das multi-seleções, a partir do estado dos chips de opção */
@@ -3719,6 +3736,8 @@ function vEntrada(){
     ${avisoMem}
     ${planPastilhasHtml()}
     <p class="mut mb centro">Qual é a sua atividade?</p>
+    ${acaoOk("os_maquina")?`<button class="perfil-btn" data-os-abrir="1" style="border-left:4px solid var(--tinta-2)"><span class="ava">🔧</span>
+      <span><b>Ordem de serviço</b><span class="mut">OS de máquina para a oficina</span></span></button>`:""}
     ${temAtv("CAFE")?`<button class="perfil-btn" data-atividade="CAFE" style="border-left:4px solid var(--cereja)"><span class="ava">☕</span>
       <span><b>Café</b><span class="mut">Boletim das lavouras de café</span></span></button>`:""}
     ${temAtv("GRAOS")?`<button class="perfil-btn" data-atividade="GRAOS" style="border-left:4px solid var(--amarelo)"><span class="ava">🌾</span>
@@ -3743,6 +3762,9 @@ function vEntrada(){
       <button id="bt-sair-aparelho" style="font-size:inherit;color:inherit;text-decoration:underline;padding:0;min-height:0;display:inline">Sair</button></p>
   </div>`;
 }
+/* v104: porta da OS nas casas (gerente, pós-colheita e confinamento) — componente ÚNICO, igual nas três, para quem
+   tem código de uma unidade só e nunca passa pela tela de atividades. Decisão pelo catálogo ACOES_PERFIL. */
+const portaOS = () => botaoAcao("os_maquina", null, {rotulo:"🔧 Ordem de serviço de máquina", aria:"Ordem de serviço de máquina", classe:"btn suave mt os-porta", attrs:'data-os-abrir="1"'});
 function vEscolheFazenda(){
   const atv=(sessao&&(sessao.papel==="gerente"||sessao.papel==="conf"))?(sessao.atividade||""):"";
   const lista=unidadesPermitidas().filter(f=>!atv || atividadeDe(f.id)===atv);
@@ -3806,6 +3828,7 @@ function vCasaGerente(){
           <span class="mut">›</span></button></li>`).join("")||htmlEstado("vazio",{que:"boletim registrado",unidade:fz,dica:"Os boletins aparecem aqui depois do primeiro envio."},{tag:"li"})}
       </ul></div>
     <button class="btn suave mt" id="bt-ajuda">Como preencher (passo a passo)</button>
+    ${portaOS()}
     <button class="btn sec mt" id="bt-trocar-faz">Trocar fazenda / atividade</button>
     <button class="btn sec mt" id="bt-sair">Sair</button>`;
 }
@@ -9818,7 +9841,7 @@ function impRodar(){
    ESTADO.md). Estado local: cadNav (pilha de telas, para o Voltar levar
    sempre ao nível anterior) e cadUI (busca, confirmação inline, "Salvo").
    ==================================================================== */
-const APP_VERSAO="v103";
+const APP_VERSAO="v104";
 let cadNav=[];
 let cadUI={ busca:"", filtro:"", confirma:"", flash:"", foco:"", form:null, novo:"", mais:false, zona:false, msg:"", saltos:false };
 const cadAtual=()=>cadNav[cadNav.length-1]||{v:"menu"};
@@ -11843,10 +11866,15 @@ function syncEnfileirar(t,id){
   syncSalvarFila(); syncTudo();
 }
 async function syncEnviar(){
-  if(!syncAtivo()||!syncFila.length) return;
+  if(!syncAtivo()) return;
+  /* v104: rede de segurança — OS gravada sem número e fora da fila (aparelho fechou entre gravar e enfileirar) volta para a fila; OS vinda do banco sempre tem número */
+  osLista().forEach(o=>{ if(o && o.id && !o.numero && !naFila("os",o.id)) syncEnfileirar("os",o.id); });
+  if(!syncFila.length) return;
   const resto=[]; let mudou=false;
   for(const item of syncFila){
     let col, reg, corpo, conflito;
+    /* v104: OS de máquina — quem numera é o banco (função os_maquina_abrir); a resposta é o número, lido aqui */
+    if(item.t==="os"){ if(await osSubir(item)){ mudou=true; osRepintar(); } else resto.push(item); continue; }
     if(item.t==="r"){
       col="remessas"; reg=(D.remessas||[]).find(x=>x.id===item.id);
       if(!reg) continue;
@@ -11970,6 +11998,7 @@ async function syncBaixar(){
   await baixarPlanejamento();
   await baixarInsumos();
   await baixarConfinamento();   /* v102 */
+  await baixarOS();             /* v104 */
   for(const [col,alvo] of [["boletins","boletins"],["pos_colheitas","posColheitas"],["remessas","remessas"],["telemetria","telemetria"]]){
     try{
       /* v82: `atualizado` = hora em que a linha entrou no banco. É o "recebido HH:MM" do monitor de
@@ -12122,6 +12151,9 @@ async function syncTudo(){
   try{ await syncEnviar(); await syncBaixar(); await baixarCodigos(); conferirAcesso(); await baixarIcrop(); if(SOLINFTEC_AUTO) await baixarSolinftec(); await baixarStatusIntegracoes(); await baixarPlano(); await baixarRelatorios(); await syncBatida(); if(podePainel()){ await baixarFarolRegistro(); await baixarRitmoOperacoes(); await baixarChegada(); } } finally { syncOcupado=false; }
   planMotor(true); planNotifDisparar();   /* v77: farol, dias de chuva e saída da pausa por clima rodam sozinhos */
   insFotoRemessas();                     /* v86: foto do aplicado dentro da remessa, para o relatório mensal (sql/056) */
+  /* v104: a OS foi enviada com uma sincronização já no ar? roda mais uma, para o número não esperar a próxima chance */
+  if(osRepetir){ osRepetir=false; if(syncFila.some(x=>x.t==="os" && !x.tent)){ syncTudo(); } }
+  osRepintar();
   /* v82: a fila esvaziou (ou emperrou) enquanto o gerente olhava a casa? o indicador de envio troca
      sozinho, no lugar — o formulário nunca é redesenhado, para não tirar o foco de quem digita. */
   if(filaAntes!==syncFila.length && sessao && (sessao.papel==="gerente"||sessao.papel==="pos"||sessao.papel==="conf") && telaAtual==="casa")
@@ -12167,8 +12199,9 @@ function faixaEnvio(fz, o){
   /* `t` é chave substituta, não condicional por atividade: "b" = boletim, "p" = pós-colheita.
      O vocabulário ("boletim" / "registro") vem de quem chama, como na régua de 7 dias (c11). */
   const t = (o&&o.t)||"b", rot = (o&&o.rotulo)||"boletim";
-  const b = t==="p" ? posDoDia(hojeBRT(), fz) : t==="cfd" ? cfDiarioDoDia(hojeBRT(), fz) : boletimDoDia(hojeBRT(), fz);   /* v102: "cfd" = diário do confinamento */
-  const fila = syncFila.filter(x=>x.t==="b" || x.t==="p" || x.t==="cfd");
+  const b = (o&&o.reg) ? o.reg : t==="p" ? posDoDia(hojeBRT(), fz) : t==="cfd" ? cfDiarioDoDia(hojeBRT(), fz) : boletimDoDia(hojeBRT(), fz);   /* v102: "cfd" = diário do confinamento */
+  const fila = syncFila.filter(x=>x.t==="b" || x.t==="p" || x.t==="cfd" || x.t==="os");   /* v104: a OS de máquina entra na conta da fila */
+  const rots = (o&&o.plural)||(rot+"s"), nota = (o&&o.nota)||"";
   const meu = b ? naFila(t, b.id) : null;
   if(!b && !fila.length) return "";
   const nb = fila.filter(x=>x.t===t).length;
@@ -12176,19 +12209,19 @@ function faixaEnvio(fz, o){
   const recusado = fila.find(filaRecusou);
   if(b && !meu){
     const h=horaEnvio(b);
-    return `<div class="aviso verde" style="margin-bottom:10px"><b>✅ ${esc(rot[0].toUpperCase()+rot.slice(1))} de hoje enviado${h?" às "+esc(h):""}</b>`
+    return `<div class="aviso verde" style="margin-bottom:10px"><b>✅ ${esc((o&&o.enviado)||(rot[0].toUpperCase()+rot.slice(1)+" de hoje enviado"))}${h?" às "+esc(h):""}</b>`
       + (fila.length?`<br><span class="mut">⏳ ainda ${fila.length} registro(s) na fila deste aparelho.</span>${botao}`:` <span class="mut">— o escritório já recebeu.</span>`)
       + `</div>`;
   }
   /* tentativa no ar: não assustar com "sem internet" no segundo em que o envio está acontecendo */
   if(syncOcupado && navigator.onLine!==false)
     return `<div class="aviso" style="margin-bottom:10px"><b>⏳ Enviando…</b>
-      <br><span class="mut">Guardado no aparelho enquanto o banco não confirma.</span></div>`;
+      <br><span class="mut">Guardado no aparelho enquanto o banco não confirma.${esc(nota)}</span></div>`;
   if(recusado)
-    return `<div class="aviso" style="border-color:var(--amarelo);margin-bottom:10px"><b>⏳ Aguardando envio${nb?" ("+nb+" "+esc(rot)+(nb>1?"s":"")+" na fila)":""}</b>
-      <br><span class="mut">O banco respondeu ${recusado.http} e não gravou. Nada se perdeu — está guardado neste aparelho. Avise o escritório.</span>${botao}</div>`;
-  return `<div class="aviso" style="border-color:var(--amarelo);margin-bottom:10px"><b>⏳ Aguardando internet${nb?" ("+nb+" "+esc(rot)+(nb>1?"s":"")+" na fila)":""}</b>
-    <br><span class="mut">Está guardado neste aparelho e sobe sozinho quando o sinal voltar.</span>${botao}</div>`;
+    return `<div class="aviso" style="border-color:var(--amarelo);margin-bottom:10px"><b>⏳ Aguardando envio${nb?" ("+nb+" "+esc(nb>1?rots:rot)+" na fila)":""}</b>
+      <br><span class="mut">O banco respondeu ${recusado.http} e não gravou. Nada se perdeu — está guardado neste aparelho. Avise o escritório.${esc(nota)}</span>${botao}</div>`;
+  return `<div class="aviso" style="border-color:var(--amarelo);margin-bottom:10px"><b>⏳ Aguardando internet${nb?" ("+nb+" "+esc(nb>1?rots:rot)+" na fila)":""}</b>
+    <br><span class="mut">Está guardado neste aparelho e sobe sozinho quando o sinal voltar.${esc(nota)}</span>${botao}</div>`;
 }
 
 /* ---------- v82: carimbo de "este aparelho sincronizou" (sql/052-aparelho-sync.sql) ----------
@@ -12223,6 +12256,386 @@ async function baixarChegada(){
     chegadaCache=l; return true;
   }catch(e){ return false; }
 }
+/* ---------- v104: ORDEM DE SERVIÇO DE MÁQUINA (sql/061-os-maquina.sql) ----------
+   "Uma atividade a mais" (decisão do Nilo, 30/12/2026): o funcionário abre a OS pelo app e manda o PDF no WhatsApp.
+   - A conta é da MÁQUINA (número pintado nela); a fazenda entra só como "de onde a OS saiu" (unidadeId = fazenda-mãe).
+   - O pedido tem cinco coisas e nada mais: número da máquina, dia (automático), parada SIM/NÃO, o que quebrou, quem pediu.
+   - O NÚMERO da OS é do banco: a fila offline (tipo "os") chama a função os_maquina_abrir, que devolve último + 1 e,
+     repetida com o mesmo id, devolve o MESMO número. Sem número, nada de WhatsApp (c16: a tela nunca diz "enviado"
+     antes de o banco confirmar).
+   - Envio SÓ em PDF, gerado no aparelho (osPdf, sem biblioteca): nunca texto, nunca wa.me, nunca share({text}).
+   - Depois de enviada, a OS não é editada nem apagada nesta versão.
+   Onde mora o dado: D.osMaquina (os_maquina, t:"os"). Navegação própria (osNav): casa › nova OS | OS aberta. */
+let osNav=[{v:"casa"}], osRasc=null, osNomeLembrado="", osFzLembrada="", osBaixa={estado:""}, osRepetir=false, osVerTodas=false;
+const OS_LISTA_MAX=20;
+const osLista=()=>(D.osMaquina=D.osMaquina||[]);
+const osReg=id=>osLista().find(x=>x.id===id);
+const osNum=n=>n?String(n).padStart(4,"0"):"";
+const osSoDigitos=v=>String(v==null?"":v).replace(/\D/g,"").replace(/^0+(?=\d)/,"");
+/* fazendas-mãe que este código enxerga, sem repetição (Vereda aparece uma vez, não três) */
+function osMaes(){
+  const v=[]; unidadesPermitidas().forEach(f=>{ const m=maeDe(f); if(m && m.id && !v.some(x=>x.id===m.id)) v.push({id:m.id, nome:m.nome}); });
+  return v.sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
+}
+/* número pintado → cadastro de máquinas (codDe). Número fora do cadastro é aceito: o app não tem a frota inteira. */
+function osMaqDoNumero(num){
+  const n=osSoDigitos(num); if(!n) return null;
+  return (D.maquinas||[]).find(m=>{ const c=codDe(m.nome); return c!=null && osSoDigitos(c)===n; })||null;
+}
+const osOrdenadas=()=>{ const maes=osMaes().map(m=>m.id), e=escopoAtual(), tudo=!!(e&&e.tudo);
+  return osLista().filter(o=>tudo || maes.includes(o.unidadeId))
+    .sort((a,b)=>(a.numero&&b.numero)?b.numero-a.numero:(a.numero?1:b.numero?-1:((b.criadoEm||"")<(a.criadoEm||"")?-1:1))); };
+function osNovoRasc(){
+  const maes=osMaes(), daCasa=(sessao&&sessao.fazendaId)?maeIdDe(sessao.fazendaId):"";
+  const fz = maes.length===1 ? maes[0].id : (maes.some(m=>m.id===daCasa)?daCasa:(maes.some(m=>m.id===osFzLembrada)?osFzLembrada:""));
+  return { unidadeId:fz, maquinaNumero:"", parada:"", defeito:"", solicitante:osNomeLembrado||((typeof nomeRespLembrado!=="undefined"&&nomeRespLembrado)||"") };
+}
+const osSalvarRasc=()=>{ if(osRasc) Persist.set("bdf:rascos", JSON.stringify(osRasc)); else Persist.del("bdf:rascos"); };
+/* pré-condição VISÍVEL do "Enviar OS" (c10): diz a próxima ação, nunca "campo obrigatório" */
+function osFalta(r){
+  if(!r) return "";
+  if(!r.unidadeId) return "Escolha de qual fazenda sai a OS";
+  if(!osSoDigitos(r.maquinaNumero)) return "Digite o número pintado na máquina";
+  if(r.parada!=="SIM" && r.parada!=="NAO") return "Marque se a máquina está parada";
+  if(!String(r.defeito||"").trim()) return "Escreva o que quebrou";
+  if(!String(r.solicitante||"").trim()) return "Escreva o seu nome";
+  return "";
+}
+const OS_FALTA_NUMERO="O número da OS sai quando o celular pegar sinal";
+const osRotMaq=o=>"máquina "+(o.maquinaNumero||"?");
+/* indicador de envio: o MESMO componente do boletim (faixaEnvio), com o registro e o substantivo vindos daqui */
+const osFaixa=o=>faixaEnvio(null,{t:"os", rotulo:"OS", plural:"OS", reg:o, enviado:"OS enviada", nota:" O número da OS sai quando o celular pegar sinal."});
+
+function vOS(){
+  const n=osNav[osNav.length-1]||{v:"casa"};
+  /* tela nova cumpre o P10 por inteiro: o embrulho .os-tela tira canto arredondado e sombra e garante 44 px de toque */
+  const emb=h=>`<div class="os-tela">${h}</div>`;
+  if(n.v==="form") return emb(vOSForm());
+  if(n.v==="ver" && osReg(n.id)) return emb(vOSVer(osReg(n.id)));
+  osNav=[{v:"casa"}];
+  return emb(vOSCasa());
+}
+let osSig="";
+const osAssinatura=()=>[osBaixa.estado, osLista().length, osLista().filter(o=>o.numero).length, syncFila.filter(x=>x.t==="os").map(x=>x.http||0).join(","), syncOcupado?1:0].join("|");
+function vOSCasa(){
+  const lista=osOrdenadas(), maes=osMaes(); osSig=osAssinatura();
+  const naFilaOS=lista.find(o=>naFila("os",o.id));
+  const onde = maes.length===1 ? "em "+maes[0].nome : "nas fazendas deste aparelho";
+  const linha=(o,i)=>`<li data-os-linha="${esc(o.id)}" data-nome="${esc([osNum(o.numero),o.maquinaNumero,o.maquinaNome,o.defeito,o.fazendaNome,o.solicitante].join(" "))}"${(!osVerTodas&&i>=OS_LISTA_MAX)?' style="display:none" data-os-extra="1"':""}>
+      <button class="linha-flex" style="width:100%;text-align:left;min-height:44px" data-os-ver="${esc(o.id)}">
+        <span class="cresce"><b class="num">${o.numero?"OS nº "+osNum(o.numero):"OS aguardando número"}</b> <span class="mut">· ${esc(osRotMaq(o))} · ${fmtData(o.data)}${maes.length>1&&o.fazendaNome?" · "+esc(o.fazendaNome):""}</span>
+          <span class="mut os-previa">${esc(String(o.defeito||"").replace(/\s+/g," "))}</span></span>
+        <span class="mut">›</span></button>
+      ${botaoAvanco("bt-os-zap-"+o.id,{rotulo:"Enviar PDF", aria:"Enviar PDF da OS", classe:"btn suave mini", falta:o.numero?"":OS_FALTA_NUMERO, attrs:`data-os-zap="${esc(o.id)}"`})}
+    </li>`;
+  const vazio = osBaixa.estado==="carregando" ? htmlEstado("carregando",{que:"as ordens de serviço"},{tag:"li"})
+    : osBaixa.estado==="erro" ? htmlEstado("erro",{que:"as ordens de serviço"},{tag:"li",acao:true})
+    : htmlEstado("vazio",{que:"ordem de serviço registrada", onde, dica:"As OS aparecem aqui depois do primeiro envio."},{tag:"li"});
+  return topo("Ordem de serviço","OS de máquina para a oficina",true)
+    +(naFilaOS?osFaixa(naFilaOS):"")
+    +`<button class="btn" id="bt-os-nova">${osRasc?"Continuar OS":"Abrir OS"}</button>
+    ${osRasc?`<div class="aviso mt">📝 Você tem uma OS começada neste aparelho. Ela não se perde sem internet.</div>`:""}
+    <div class="cartao mt"><h3>OS abertas</h3>
+      ${lista.length>12?`<input class="cad-busca mt" id="os-busca" placeholder="Buscar por número, máquina ou defeito…" autocomplete="off">`:""}
+      <ul class="lista-limpa" id="os-lista">${lista.map(linha).join("")||vazio}</ul>
+      ${(!osVerTodas&&lista.length>OS_LISTA_MAX)?`<button class="btn suave mini mt" id="bt-os-todas">＋${lista.length-OS_LISTA_MAX} mais antigas</button>`:""}
+      ${(lista.length&&osBaixa.estado==="erro")?htmlEstado("erro",{que:"as OS dos outros aparelhos"},{acao:true,classe:"mut mt"}):""}
+    </div>
+    <button class="btn sec mt" data-voltar="1">‹ Voltar</button>`;
+}
+function vOSForm(){
+  const r=osRasc||(osRasc=osNovoRasc()), maes=osMaes(), m=osMaqDoNumero(r.maquinaNumero);
+  const umaMae=maes.length===1;
+  return topo("Nova ordem de serviço","Pedido para a oficina",true)+`
+  <div class="cartao">
+    ${umaMae?"":`<label for="os-fz">Qual fazenda?</label>
+    <select id="os-fz"><option value="">— toque para escolher —</option>${maes.map(x=>`<option value="${esc(x.id)}"${r.unidadeId===x.id?" selected":""}>${esc(x.nome)}</option>`).join("")}</select>`}
+    <label for="os-maq">Número da máquina</label>
+    <input id="os-maq" class="num" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" value="${esc(r.maquinaNumero)}" placeholder="O número pintado nela">
+    <p class="mut" id="os-maq-nome" style="margin-top:4px;min-height:1.2em">${m?esc(m.nome):""}</p>
+    <p class="mt">Dia: <b class="num">${fmtData(hojeBRT())}</b> <span class="mut">(hoje)${umaMae?" · "+esc(maes[0].nome):""}</span></p>
+    <label>A máquina está parada?</label>
+    <div class="chips"><button class="chip ${r.parada==="SIM"?"on":""}" data-os-parada="SIM">SIM</button><button class="chip ${r.parada==="NAO"?"on":""}" data-os-parada="NAO">NÃO</button></div>
+    <label for="os-defeito">O que quebrou</label>
+    <textarea id="os-defeito" rows="3" maxlength="600" placeholder="Do seu jeito. Exemplo: pino do engate">${esc(r.defeito)}</textarea>
+    <label for="os-nome">Seu nome</label>
+    <input id="os-nome" maxlength="60" autocomplete="name" value="${esc(r.solicitante)}" placeholder="Quem está pedindo">
+  </div>
+  ${cadRodape(botaoAvanco("bt-os-enviar",{rotulo:"Enviar OS", falta:osFalta(r)}))}`;
+}
+function vOSVer(o){
+  return topo("Ordem de serviço",(o.fazendaNome||"")+(o.fazendaNome?" · ":"")+fmtData(o.data),true)
+    +`<div id="os-faixa">${osFaixa(o)}</div>
+    <div class="cartao">
+      <p class="os-num num" id="os-numero">${o.numero?"OS nº "+osNum(o.numero):"OS aguardando número"}</p>
+      <p class="mt"><b>Máquina <span class="num">${esc(o.maquinaNumero||"?")}</span></b>${o.maquinaNome?` <span class="mut">· ${esc(o.maquinaNome)}</span>`:""}</p>
+      <p class="mt">A máquina está parada? <b>${o.parada==="SIM"?"SIM":o.parada==="NAO"?"NÃO":"—"}</b></p>
+      <p class="mt mut" style="font-size:.78rem;text-transform:uppercase;font-weight:600;letter-spacing:.04em">O que quebrou</p>
+      <p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(o.defeito||"")}</p>
+      <p class="mt mut">Quem pediu: ${esc(o.solicitante||"—")}${o.abertaEm?" · aberta em "+esc(o.abertaEm):""}</p>
+    </div>
+    ${botaoAvanco("bt-os-zap",{rotulo:"📲 Enviar no WhatsApp", aria:"Enviar no WhatsApp", falta:o.numero?"":OS_FALTA_NUMERO, attrs:`data-os-zap="${esc(o.id)}"`})}
+    <p class="mut mt" style="font-size:.8rem">Vai o arquivo PDF da OS, pronto para imprimir. A oficina e quem recebe a peça preenchem o resto à caneta.</p>
+    <button class="btn sec mt" data-voltar="1">‹ Voltar às OS</button>`;
+}
+/* depois de desenhar a tela "os": campos do pedido gravam no rascunho e o "Enviar OS" troca de estado NO LUGAR */
+function osLigar(){
+  const fz=$("#os-fz"), maq=$("#os-maq"), def=$("#os-defeito"), nome=$("#os-nome"), busca=$("#os-busca");
+  const grava=()=>{ osSalvarRasc(); atualizarAvanco("bt-os-enviar", osFalta(osRasc)); };
+  if(fz) fz.onchange=()=>{ osRasc.unidadeId=fz.value; grava(); };
+  if(maq) maq.oninput=()=>{ const v=maq.value.replace(/\D/g,""); if(v!==maq.value) maq.value=v; osRasc.maquinaNumero=v;
+    const m=osMaqDoNumero(v), el=$("#os-maq-nome"); if(el) el.textContent=m?m.nome:""; grava(); };
+  if(def) def.oninput=()=>{ osRasc.defeito=def.value; grava(); };
+  if(nome) nome.oninput=()=>{ osRasc.solicitante=nome.value; grava(); };
+  if(busca) busca.oninput=()=>{ const q=busca.value.trim();
+    document.querySelectorAll("#os-lista [data-os-linha]").forEach(li=>{ li.style.display = q ? (cadBate(q, li.dataset.nome)?"":"none") : ((li.dataset.osExtra&&!osVerTodas)?"none":""); }); };
+}
+function osClique(t,d){
+  if(d.osAbrir!==undefined){ if(!acaoOk("os_maquina")) return true; abrirModulo("os",()=>{ osNav=[{v:"casa"}]; osVerTodas=false; }); return true; }
+  if(telaAtual!=="os") return false;
+  if(d.voltar!==undefined){ if(osNav.length>1){ osNav.pop(); ir("os"); } else voltarDoModulo("os"); return true; }
+  if(t.id==="bt-os-nova"){ if(!osRasc) osRasc=osNovoRasc(); osSalvarRasc(); osNav.push({v:"form"}); ir("os"); return true; }
+  if(t.id==="bt-os-todas"){ osVerTodas=true; ir("os",null,true); return true; }
+  if(d.osVer){ osNav.push({v:"ver", id:d.osVer}); ir("os"); return true; }
+  if(d.osParada && osRasc){ osRasc.parada=d.osParada;
+    document.querySelectorAll("#app [data-os-parada]").forEach(c=>c.classList.toggle("on", c.dataset.osParada===osRasc.parada));
+    osSalvarRasc(); atualizarAvanco("bt-os-enviar", osFalta(osRasc)); return true; }
+  if(t.id==="bt-os-enviar"){ osEnviar(); return true; }
+  if(d.osZap){ osMandarPdf(osReg(d.osZap), t); return true; }
+  return false;
+}
+/* "Enviar OS": conferência pelo diálogo único (a OS não é alterada depois), grava no aparelho e entra na fila */
+async function osEnviar(){
+  const r=osRasc; if(!r) return;
+  const falta=osFalta(r); if(falta){ atualizarAvanco("bt-os-enviar", falta); return; }
+  const num=osSoDigitos(r.maquinaNumero), m=osMaqDoNumero(num), mae=osMaes().find(x=>x.id===r.unidadeId)||{id:r.unidadeId, nome:""};
+  const defeito=String(r.defeito).trim(), nome=String(r.solicitante).trim().replace(/\s+/g," ");
+  const ok=await perguntar({ pergunta:"Enviar a OS da máquina "+num+" para a oficina?", nao:"Revisar", sim:"Enviar OS", destaque:false,
+    detalhes:["Máquina "+num+(m?" — "+m.nome:""), "Parada: "+(r.parada==="SIM"?"SIM":"NÃO"), "O que quebrou: "+(defeito.length>140?defeito.slice(0,140)+"…":defeito),
+      "Fazenda: "+mae.nome+" · pedido de "+nome, "Depois de enviada, a OS não é alterada."] });
+  if(!ok || osRasc!==r) return;
+  const agora=new Date();
+  let abertaEm=""; try{ abertaEm=agora.toLocaleString("pt-BR",{timeZone:FUSO_BRT,day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}).replace(",",""); }catch(e){}
+  const o={ id:"os"+uid(), numero:null, unidadeId:mae.id, fazendaNome:mae.nome, maquinaNumero:num, maquinaId:m?m.id:"", maquinaNome:m?m.nome:"",
+    data:hojeBRT(), parada:r.parada, defeito, solicitante:nome, criadoEm:agora.toISOString(), abertaEm, versao:APP_VERSAO };
+  osLista().push(o);
+  osNomeLembrado=nome; Persist.set("bdf:osNome", nome);
+  osFzLembrada=mae.id; Persist.set("bdf:osFz", mae.id);
+  osRasc=null; osSalvarRasc();
+  await salvarDados();
+  osNav=[{v:"casa"},{v:"ver", id:o.id}];
+  if(syncOcupado) osRepetir=true;
+  syncEnfileirar("os", o.id);
+  ir("os");
+}
+/* o número chegou (ou a fila mexeu): a tela da OS troca NO LUGAR — número, indicador e botão do WhatsApp; a lista
+   redesenha mantendo a rolagem; o formulário nunca é tocado (quem digita não perde o foco) */
+function osRepintar(){
+  if(telaAtual!=="os") return;
+  const n=osNav[osNav.length-1]||{};
+  if(n.v==="form") return;
+  if(n.v==="ver"){ const o=osReg(n.id); if(!o) return;
+    const el=$("#os-numero"), fx=$("#os-faixa");
+    if(el) el.textContent=o.numero?"OS nº "+osNum(o.numero):"OS aguardando número";
+    if(fx) fx.innerHTML=osFaixa(o);
+    atualizarAvanco("bt-os-zap", o.numero?"":OS_FALTA_NUMERO);
+    return; }
+  const b=$("#os-busca"); if(b && b.value) return;
+  if(osAssinatura()===osSig) return;   /* nada mudou na lista: não redesenha à toa a cada sincronização */
+  ir("os",null,true);
+}
+/* fila offline, tipo "os": chama a função do banco em vez do POST de tabela. Devolve true quando o banco deu o número. */
+async function osSubir(item){
+  const o=osReg(item.id); if(!o) return true;          /* registro sumiu do aparelho: sai da fila, como os outros tipos */
+  if(o.numero && o.sincEm) return true;
+  try{
+    const r=await fetch(syncCfg.url+"/rest/v1/rpc/os_maquina_abrir",{ method:"POST",
+      headers:{ "apikey":syncCfg.chave, "Authorization":"Bearer "+syncCfg.chave, "Content-Type":"application/json" },
+      body:JSON.stringify({ p_id:o.id, p_payload:o }) });
+    if(!r.ok){ item.http=r.status; item.tent=(item.tent||0)+1; return false; }
+    const n=parseInt(await r.json(),10);
+    if(!(n>0)){ item.http=0; item.tent=(item.tent||0)+1; return false; }
+    o.numero=n; o.sincEm=new Date().toISOString();
+    return true;
+  }catch(e){ item.http=0; item.tent=(item.tent||0)+1; return false; }
+}
+/* leitura (molde do baixarConfinamento): as 200 OS mais recentes das fazendas do escopo — a lista é a mesma em outro
+   aparelho da fazenda e o escritório vê todas. Só leitura; registro local ainda na fila vence. */
+async function baixarOS(){
+  if(!syncAtivo() || !acaoOk("os_maquina")) return false;
+  const e=escopoAtual(), maes=osMaes().map(m=>m.id);
+  if(!e || (!e.tudo && !maes.length)) return false;
+  if(osBaixa.estado!=="ok") osBaixa.estado="carregando";
+  try{
+    let url=syncCfg.url+"/rest/v1/os_maquina?select=payload,numero,criado_em&order=numero.desc&limit=200";
+    if(!e.tudo) url+="&unidade_id=in.("+maes.join(",")+")";
+    const r=await fetch(url,{ headers:{ "apikey":syncCfg.chave, "Authorization":"Bearer "+syncCfg.chave } });
+    if(!r.ok){ osBaixa.estado="erro"; return false; }
+    const linhas=await r.json(); if(!Array.isArray(linhas)){ osBaixa.estado="erro"; return false; }
+    const lista=osLista();
+    linhas.forEach(l=>{ const o=l.payload; if(!o||!o.id) return;
+      if(l.numero) o.numero=l.numero;
+      if(!o.sincEm && l.criado_em) o.sincEm=l.criado_em;
+      if(syncFila.some(x=>x.t==="os"&&x.id===o.id)) return;
+      const i=lista.findIndex(x=>x.id===o.id); if(i>=0) lista[i]=o; else lista.push(o); });
+    osBaixa.estado="ok";
+    await salvarDados();
+    return true;
+  }catch(e2){ osBaixa.estado = osBaixa.estado==="ok" ? "ok" : "";   /* sem rede não é erro: a lista mostra o que o aparelho tem */
+    return false; }
+}
+
+/* ---- PDF da OS: gerador mínimo (PDF 1.4, uma página A5, Helvetica/Helvetica-Bold em WinAnsi), síncrono e sem
+   biblioteca — o navigator.share precisa acontecer dentro do toque (o iPhone exige o gesto). Reproduz a OS em papel:
+   passo 1 preenchido pelo app; passos 2 (oficina) e 3 (quem recebe a peça) em branco, para a caneta. ---- */
+const OS_CP1252={0x20AC:128,0x201A:130,0x0192:131,0x201E:132,0x2026:133,0x2020:134,0x2021:135,0x02C6:136,0x2030:137,0x0160:138,0x2039:139,0x0152:140,0x017D:142,
+  0x2018:145,0x2019:146,0x201C:147,0x201D:148,0x2022:149,0x2013:150,0x2014:151,0x02DC:152,0x2122:153,0x0161:154,0x203A:155,0x0153:156,0x017E:158,0x0178:159};
+/* texto → bytes WinAnsi (um caractere por byte); o que a fonte padrão não tem vira "?" */
+function osPdfBytes(s){
+  let r="";
+  for(const ch of String(s==null?"":s).normalize("NFC")){ const c=ch.codePointAt(0);
+    if(c===9||c===10||c===13||c===0xA0){ r+=" "; continue; }
+    if(c<32 || c===0x200B || c===0x200D || c===0xFE0F || (c>=127&&c<160)) continue;
+    if(c<127 || (c>160&&c<=255)) r+=String.fromCharCode(c);
+    else if(OS_CP1252[c]) r+=String.fromCharCode(OS_CP1252[c]);
+    else r+="?"; }
+  return r;
+}
+/* larguras da Helvetica (milésimos do corpo), 32–126; acentuada = letra-base; negrito = estimativa por cima */
+const OS_HELV=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,
+  667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,
+  556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+function osPdfLarg(bytes, corpo, negrito){
+  let w=0;
+  for(let i=0;i<bytes.length;i++){ let c=bytes.charCodeAt(i), x;
+    if(c>=32&&c<=126) x=OS_HELV[c-32];
+    else if(c>=192){ const b=String.fromCharCode(c).normalize("NFD").charCodeAt(0); x=(b>=32&&b<=126)?OS_HELV[b-32]:556; }
+    else if(c===183) x=278; else if(c===186||c===170||c===176) x=400; else x=1000;
+    w += negrito ? Math.max(x*1.1, x+56) : x; }
+  return w*corpo/1000;
+}
+/* quebra de linha por palavra; palavra maior que a linha é cortada por letra — nada some e nada vaza */
+function osPdfQuebra(texto, corpo, larg, negrito){
+  const linhas=[];
+  String(texto==null?"":texto).split(/\r?\n/).forEach(par=>{
+    let atual="";
+    osPdfBytes(par).split(" ").filter(Boolean).forEach(p=>{
+      while(osPdfLarg(p,corpo,negrito)>larg){
+        let k=p.length-1; while(k>1 && osPdfLarg((atual?atual+" ":"")+p.slice(0,k),corpo,negrito)>larg) k--;
+        if(atual && osPdfLarg(atual+" "+p.slice(0,k),corpo,negrito)>larg){ linhas.push(atual); atual=""; continue; }
+        linhas.push((atual?atual+" ":"")+p.slice(0,k)); atual=""; p=p.slice(k); }
+      const t=atual?atual+" "+p:p;
+      if(osPdfLarg(t,corpo,negrito)<=larg) atual=t; else { linhas.push(atual); atual=p; } });
+    if(atual) linhas.push(atual); });
+  return linhas;
+}
+function osPdf(o){
+  const W=419.53, H=595.28, M=20, IW=W-2*M, c=[];
+  const f=n=>(Math.round(n*100)/100).toString();
+  const escp=b=>b.replace(/[\\()]/g,"\\$&");
+  /* y medido de cima para baixo; o texto é posicionado pela linha de base */
+  const txt=(x,y,s,corpo,neg,op)=>{ op=op||{}; let b=op.bytes?s:osPdfBytes(s);
+    if(op.max){ while(corpo>5 && osPdfLarg(b,corpo,neg)>op.max) corpo-=0.5;
+      if(osPdfLarg(b,corpo,neg)>op.max){ while(b.length>1 && osPdfLarg(b+"...",corpo,neg)>op.max) b=b.slice(0,-1); b+="..."; } }
+    const w=osPdfLarg(b,corpo,neg);
+    if(op.centro) x=x+(op.centro-w)/2;
+    c.push(f(op.cinza==null?0:op.cinza)+" g BT /"+(neg?"F2":"F1")+" "+f(corpo)+" Tf "+f(x)+" "+f(H-y)+" Td ("+escp(b)+") Tj ET"); return corpo; };
+  const caixa=(x,y,w,h,esp)=>c.push(f(esp||0.8)+" w 0 G "+f(x)+" "+f(H-y-h)+" "+f(w)+" "+f(h)+" re S");
+  const cheio=(x,y,w,h,cinza)=>c.push(f(cinza)+" g "+f(x)+" "+f(H-y-h)+" "+f(w)+" "+f(h)+" re f");
+  const linha=(x1,y1,x2,y2,esp)=>c.push(f(esp||0.8)+" w 0 G "+f(x1)+" "+f(H-y1)+" m "+f(x2)+" "+f(H-y2)+" l S");
+  const rot=(x,y,s)=>txt(x,y,s,6.5,true,{cinza:0.35});
+  const faixa=(y,s)=>{ cheio(M,y,IW,16,0.2); txt(M+8,y+11.5,s,9.5,true,{cinza:1}); return y+16; };
+  const marca=(x,y,s,marcado)=>{ caixa(x,y,11,11,1); if(marcado){ linha(x+2,y+2,x+9,y+9,1.6); linha(x+9,y+2,x+2,y+9,1.6); } txt(x+16,y+9,s,10,true); };
+
+  /* cabeçalho */
+  const CX=118, xN=M+IW-CX;
+  caixa(M,20,IW,52,1.2); linha(xN,20,xN,72,1.2);
+  txt(M+10,45,"ORDEM DE SERVIÇO",17,true);
+  txt(M+10,60,"Grupo LGS · sem o número, a oficina não recebe",8,false,{max:IW-CX-20});
+  txt(xN,32,"Nº DA OS",7,true,{centro:CX,cinza:0.35});
+  txt(xN,61,osNum(o.numero)||"----",24,true,{centro:CX,max:CX-12});
+
+  /* 1 · pedido */
+  let y=faixa(80,"1 · Pedido feito no aplicativo");
+  const y1=y, meio=M+IW/2;
+  rot(M+8,y+11,"NÚMERO DA MÁQUINA"); rot(xN+8,y+11,"DIA");
+  const nb=osPdfBytes(o.maquinaNumero||"?"); let cn=28; while(cn>12 && osPdfLarg(nb,cn,true)>110) cn-=1;
+  txt(M+8,y+41,nb,cn,true,{bytes:true});
+  const xNome=M+8+osPdfLarg(nb,cn,true)+10, lNome=xN-xNome-8;
+  if(o.maquinaNome && lNome>40){ let cm=9.5, ln=osPdfQuebra(o.maquinaNome,cm,lNome);
+    while(cm>7 && ln.length>2){ cm-=0.5; ln=osPdfQuebra(o.maquinaNome,cm,lNome); }
+    if(ln.length>2){ let u=ln[1]; while(u.length>1 && osPdfLarg(u+"...",cm,false)>lNome) u=u.slice(0,-1); ln=[ln[0],u+"..."]; }
+    ln.forEach((l,i)=>txt(xNome,y+(ln.length>1?30:38)+i*(cm+2),l,cm,false,{bytes:true})); }
+  txt(xN+8,y+38,fmtData(o.data),13,true,{max:CX-14});
+  linha(xN,y,xN,y+50); y+=50; linha(M,y,M+IW,y);
+  rot(M+8,y+11,"A MÁQUINA ESTÁ PARADA?"); rot(meio+8,y+11,"FAZENDA");
+  marca(M+8,y+15,"SIM",o.parada==="SIM"); marca(M+70,y+15,"NÃO",o.parada==="NAO");
+  txt(meio+8,y+24,o.fazendaNome||"",10,true,{max:IW/2-16});
+  linha(meio,y,meio,y+32); y+=32; linha(M,y,M+IW,y);
+  /* o que quebrou: a caixa cresce e, se preciso, o corpo diminui — texto longo fica inteiro dentro da moldura */
+  const FIXO=28+8+16+16+5*22+12+6+16+26+28, teto=(H-32)-y-FIXO-16;   /* altura máxima para as linhas do defeito */
+  let corpo=10.5, ls=osPdfQuebra(o.defeito||"",corpo,IW-16);
+  while(corpo>3 && ls.length*corpo*1.25>teto){ corpo-=0.5; ls=osPdfQuebra(o.defeito||"",corpo,IW-16); }
+  const altD=Math.max(58, 16+ls.length*corpo*1.25+6);
+  rot(M+8,y+11,"O QUE QUEBROU");
+  ls.forEach((l,i)=>txt(M+8,y+14+corpo+i*corpo*1.25,l,corpo,false,{bytes:true}));
+  y+=altD; linha(M,y,M+IW,y);
+  rot(M+8,y+11,"QUEM PEDIU"); txt(M+8,y+23,o.solicitante||"",10,true,{max:IW-16});
+  y+=28; caixa(M,y1,IW,y-y1,1);
+
+  /* 2 · oficina */
+  const sobra=Math.max(0,(H-32)-(y+8+16+16+5*22+12+6+16+26+28)), LH=22+Math.min(9,sobra/5);
+  y=faixa(y+8,"2 · A oficina preenche");
+  const y2=y, c1=M+62, c2=M+IW-92;
+  txt(c1+6,y+11,"O que foi feito",8,true); txt(c2+6,y+11,"Valor R$",8,true);
+  y+=16; linha(M,y,M+IW,y);
+  ["Pedido","Extra 1","Extra 2","Extra 3","TOTAL"].forEach((s,i)=>{ txt(M+8,y+LH/2+3,s,9,i===4); y+=LH; if(i<4) linha(M,y,M+IW,y,i===3?1.2:0.6); });
+  linha(c1,y2,c1,y); linha(c2,y2,c2,y); caixa(M,y2,IW,y-y2,1);
+  txt(M,y+9,"Extra só com \"pode fazer\".",7,false,{cinza:0.25});
+  y+=12;
+
+  /* 3 · quem recebe a peça */
+  y=faixa(y+6,"3 · Quem recebe a peça de volta preenche");
+  const y3=y;
+  rot(M+8,y+11,"NOME"); linha(M+40,y+20,M+IW-10,y+20,0.6);
+  y+=26; linha(M,y,M+IW,y);
+  [["Peça velha voltou",M+8],["Ficou bom",M+150],["Não ficou",M+262]].forEach(p=>marca(p[1],y+8,p[0],false));
+  y+=28; caixa(M,y3,IW,y-y3,1);
+  txt(M,H-12,"OS aberta pelo aplicativo Boletim em "+(o.abertaEm||fmtData(o.data)),6.5,false,{cinza:0.35});
+
+  /* montagem: objetos, tabela xref e trailer */
+  const conteudo=c.join("\n");
+  const objs=["<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+f(W)+" "+f(H)+"] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
+    "<< /Length "+conteudo.length+" >>\nstream\n"+conteudo+"\nendstream",
+    "<< /Title (OS "+(osNum(o.numero)||"sem numero")+") /Producer (Boletim NCNaves) >>"];
+  let pdf="%PDF-1.4\n%\xE2\xE3\xCF\xD3\n"; const pos=[];
+  objs.forEach((s,i)=>{ pos.push(pdf.length); pdf+=(i+1)+" 0 obj\n"+s+"\nendobj\n"; });
+  const xref=pdf.length;
+  pdf+="xref\n0 "+(objs.length+1)+"\n0000000000 65535 f \n"+pos.map(p=>String(p).padStart(10,"0")+" 00000 n \n").join("")
+    +"trailer\n<< /Size "+(objs.length+1)+" /Root 1 0 R /Info 7 0 R >>\nstartxref\n"+xref+"\n%%EOF\n";
+  const u=new Uint8Array(pdf.length); for(let i=0;i<pdf.length;i++) u[i]=pdf.charCodeAt(i)&255;
+  return u;
+}
+const osNomeArquivo=o=>"OS-"+osNum(o.numero)+"-maquina-"+(osSoDigitos(o.maquinaNumero)||"0")+".pdf";
+/* o ÚNICO caminho de envio: o arquivo PDF. Sem text e sem title no share (o WhatsApp mandaria texto solto);
+   aparelho que não compartilha arquivo baixa o PDF e a tela explica como anexar. Em nenhum caso texto. */
+function osMandarPdf(o, ancora){
+  if(!o || !o.numero) return;
+  const bytes=osPdf(o), nome=osNomeArquivo(o);
+  const baixar=()=>{ try{
+      const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})), a=document.createElement("a");
+      a.href=url; a.download=nome; a.rel="noopener"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000);
+      avisoInline(ancora, "O arquivo "+nome+" foi salvo neste aparelho. Abra a conversa do WhatsApp e anexe o arquivo.");
+    }catch(e){ avisoInline(ancora, "Este aparelho não conseguiu gerar o arquivo da OS. Tente de novo pelo navegador do celular."); } };
+  let arq=null; try{ arq=new File([bytes], nome, {type:"application/pdf"}); }catch(e){}
+  let pode=false; try{ pode=!!(arq && navigator.canShare && navigator.share && navigator.canShare({files:[arq]})); }catch(e){}
+  if(pode){ navigator.share({files:[arq]}).catch(e=>{ if(e && e.name!=="AbortError") baixar(); }); return; }
+  baixar();
+}
+
 let envioRecente=null;
 let envioRecentePos=null;
 let rascunhoPos=null;
@@ -12267,6 +12680,7 @@ function vCasaPos(){
       <ul class="lista-limpa">${ult.map(x=>`<li><button class="linha-flex" style="width:100%;text-align:left" data-verpos="${x.id}">
         <span class="farol ok"></span><span class="cresce"><b>${fmtData(x.data)}</b> <span class="mut">· ${esc(x.responsavel||"")}</span></span>
         <span class="mut">›</span></button></li>`).join("")||htmlEstado("vazio",{que:"registro de pós-colheita",unidade:fz,dica:"Os registros aparecem aqui depois do primeiro envio."},{tag:"li"})}</ul></div>
+    ${portaOS()}
     <button class="btn sec mt" id="bt-trocar-faz">Trocar de fazenda</button>
     <button class="btn sec mt" id="bt-sair">Sair</button>`;
 }
@@ -12621,6 +13035,7 @@ function vCasaConf(){
       <ul class="lista-limpa">${ult.map(x=>`<li><button class="linha-flex" style="width:100%;text-align:left" data-vercf="${esc(x.id)}">
         <span class="farol ok"></span><span class="cresce"><b>${fmtData(x.data)}</b> <span class="mut">· ${esc(cfResumo1linha(x))}</span></span>
         <span class="mut">›</span></button></li>`).join("")||htmlEstado("vazio",{que:"diário registrado",unidade:fz,dica:"Os diários aparecem aqui depois do primeiro envio."},{tag:"li"})}</ul></div>
+    ${portaOS()}
     <button class="btn sec mt" id="bt-trocar-faz">Trocar de fazenda</button>
     <button class="btn sec mt" id="bt-sair">Sair</button>`;
 }
@@ -13301,6 +13716,7 @@ async function concluirEnvio(){
 /* ---------- Eventos ---------- */
 function ligarEventos(tela){
   const app=$("#app");
+  if(tela==="os") osLigar();   /* v104 */
   if(tela==="cadastros") cadPosRender();
   if(tela==="planejamento") planUI.flash="";
   if(tela==="colar"){ insUI.flash=""; insUI.msg=""; }
@@ -13345,6 +13761,8 @@ function ligarEventos(tela){
     if(insClique(t,d)) return;
     /* v102: módulo de confinamento — casa, diário, entrada de lote, tela do lote */
     if(cfClique(t,d)) return;
+    /* v104: ordem de serviço de máquina — porta, lista, pedido e envio do PDF */
+    if(osClique(t,d)) return;
     if(t.id==="bt-planejamento"||t.id==="bt-planejamento2"){ if(!podePainel()) return; abrirModulo("planejamento",()=>{ planNav=[{v:"menu"}]; }); return; }
     /* código de acesso */
     if(t.id==="bt-cod-entrar"){
@@ -13417,7 +13835,8 @@ function ligarEventos(tela){
     if(t.id==="bt-sync"){ syncTudo(); return; }
     /* v82: "Tentar enviar agora" do indicador de envio — redesenha a tela quando a fila mexer */
     if(t.id==="bt-enviar-agora"){ const antes=syncFila.length;
-      syncTudo().then(()=>{ if(syncFila.length!==antes) ir(telaAtual,null,true); }); return; }
+      syncTudo().then(()=>{ if(telaAtual==="os"){ osRepintar(); return; }   /* v104: a tela da OS troca no lugar */
+        if(syncFila.length!==antes) ir(telaAtual,null,true); }); return; }
     if(d.sync!==undefined){ syncTudo(); ir(telaAtual,null,true); return; } /* "Tentar de novo" do estado de erro (v61): redesenha já em "carregando" */
     if(d.receber){ confirmarRemessa(d.receber); return; }
     if(d.limparFiltros){ filtroPainel={busca:"", fazenda:"", talhao:"", atividade:"", de:"", ate:"", atv:""}; ir(telaAtual,null,true); return; }
