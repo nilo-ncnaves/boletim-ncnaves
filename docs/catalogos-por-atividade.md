@@ -1068,7 +1068,7 @@ pessoa dizer o tipo, ou descartar.
 ## Ordem de serviço de máquina (v104) — vocabulário do pedido
 Não é atividade de campo e não tem termo exclusivo: aparece igual para quem
 preenche café, grãos, pecuária, confinamento ou pós-colheita (CLAUDE.md, c23).
-O pedido tem cinco coisas — campo novo só com pedido do Nilo:
+O pedido tem seis coisas (a sexta, "Para onde vai a OS", pedida pelo Nilo na v105) — campo novo só com pedido do Nilo:
 
 | # | Rótulo na tela | Como entra | Chave gravada (`D.osMaquina` / payload de `os_maquina`) |
 |---|---|---|---|
@@ -1076,7 +1076,8 @@ O pedido tem cinco coisas — campo novo só com pedido do Nilo:
 | 2 | Dia | automático (hoje em Brasília), só mostrado | `data` (AAAA-MM-DD) |
 | 3 | A máquina está parada? | chips SIM · NÃO | `parada` ("SIM" / "NAO") |
 | 4 | O que quebrou | texto livre, até 600 caracteres ("Do seu jeito. Exemplo: pino do engate") | `defeito` |
-| 5 | Seu nome | texto, lembrado no aparelho | `solicitante` |
+| 5 | Para onde vai a OS (v105) | texto, até 60 caracteres ("Nome da oficina, torneadora ou loja"); os destinos já usados no aparelho viram chips que preenchem o campo | `destino` (só no payload; OS da v104 não tem) |
+| 6 | Seu nome | texto, lembrado no aparelho | `solicitante` |
 
 Fazenda de onde a OS saiu: `unidadeId` (id da FAZENDA-MÃE) e `fazendaNome` —
 sem campo quando o código enxerga uma fazenda só; "Qual fazenda?" (lista

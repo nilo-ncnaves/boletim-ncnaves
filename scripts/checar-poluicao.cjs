@@ -1139,7 +1139,7 @@ async function cenarioOS(browser, base, R) {
   O.form = await page.evaluate(() => { const b = document.querySelector('#bt-os-enviar'); b.__mesmo = true; b.click();
     return { campos: [...document.querySelectorAll('#app input, #app textarea, #app select')].map(e => e.id), datas: document.querySelectorAll('#app input[type=date]').length,
       inativo: b.classList.contains('acao-off') && b.getAttribute('aria-disabled') === 'true', falta: b.getAttribute('data-falta') || '', estilo: getComputedStyle(b).borderTopStyle, dialogo: !!document.querySelector('#dialogo'), texto: document.querySelector('#app').innerText.replace(/\s+/g, ' ') }; });
-  await page.fill('#os-maq', '45'); await page.click('#app [data-os-parada="SIM"]'); await page.fill('#os-defeito', 'pino do engate'); await page.fill('#os-nome', 'João'); await page.waitForTimeout(150);
+  await page.fill('#os-maq', '45'); await page.click('#app [data-os-parada="SIM"]'); await page.fill('#os-defeito', 'pino do engate'); await page.fill('#os-destino', 'Torneadora São José'); await page.fill('#os-nome', 'João'); await page.waitForTimeout(150);
   O.ativo = await page.evaluate(() => { const b = document.querySelector('#bt-os-enviar'); return { ativo: !b.classList.contains('acao-off'), noLugar: b.__mesmo === true }; });
   await page.click('#bt-os-enviar'); await page.waitForTimeout(200);
   O.dialogo = await page.evaluate(() => { const d = document.querySelector('#dialogo'); if (!d) return null;
@@ -2397,13 +2397,13 @@ function avaliar(R) {
 
   /* 22. Ordem de serviço de máquina (v104) */
   if (R.os) {
-    const g = '22. Ordem de serviço de máquina: porta, pedido de cinco coisas, número do banco, envio só em PDF', O = R.os, f = O.form, d = O.dialogo;
+    const g = '22. Ordem de serviço de máquina: porta, pedido de seis coisas, número do banco, envio só em PDF', O = R.os, f = O.form, d = O.dialogo;
     add(g, 'Tela de atividades (Administrador) — o cartão "Ordem de serviço" é o primeiro, acima do Café, com alvo ≥ 44 px', O.entrada.os === 0 && O.entrada.cafe === 1 && O.entrada.alvo >= TOQUE_MIN, `OS na posição ${O.entrada.os + 1}, Café na ${O.entrada.cafe + 1}`);
     add(g, 'Casa do gerente (código de uma unidade) — UMA porta para a OS, alvo ≥ 44 px', O.porta.n === 1 && O.porta.alvo >= TOQUE_MIN, `"${O.porta.texto}" · ${Math.round(O.porta.alvo)} px`);
     add(g, 'Lista vazia pela função única, nomeando a fazenda, sem termo de cobrança', /Sem ordem de serviço registrada em Vereda Romaria\./.test(O.vazio) && !PLANO_PROIBIDO.test(O.vazio), '');
-    add(g, 'Pedido — só três campos (número da máquina, o que quebrou, nome), nenhum input type=date', f.campos.join(',') === 'os-maq,os-defeito,os-nome' && f.datas === 0, f.campos.join(' · '));
+    add(g, 'Pedido — só quatro campos (número da máquina, o que quebrou, para onde vai, nome), nenhum input type=date', f.campos.join(',') === 'os-maq,os-defeito,os-destino,os-nome' && f.datas === 0, f.campos.join(' · '));
     add(g, 'Pedido — "Enviar OS" nasce inativo com o visual do botão de perfil; o toque diz a próxima ação e não abre diálogo', f.inativo && f.estilo === 'dashed' && /número pintado na máquina/.test(f.falta) && !f.dialogo && !/obrigat|esqueceu|erro de valida/i.test(f.falta), `"${f.falta}"`);
-    add(g, 'Pedido — com os cinco dados o botão ativa no lugar (mesmo elemento)', O.ativo.ativo && O.ativo.noLugar, '');
+    add(g, 'Pedido — com os seis dados o botão ativa no lugar (mesmo elemento)', O.ativo.ativo && O.ativo.noLugar, '');
     add(g, 'Conferência pelo diálogo único — pergunta com "?", dois botões neutros, verbo no afirmativo, nenhum campo', !!d && /\?$/.test(d.pergunta) && !/tem certeza|!/i.test(d.pergunta) && d.botoes.length === 2 && d.botoes[1].t === 'Enviar OS' && d.botoes[0].t === 'Revisar' && d.botoes.every(b => b.sec) && d.campos === 0, d ? `"${d.pergunta}" · ${d.botoes.map(b => b.t).join(' / ')}` : 'diálogo não abriu');
     add(g, 'OS sem número (offline) — fica na fila, a tela diz que está guardada e o botão do WhatsApp nasce inativo com o motivo', O.ver.fila === 1 && O.ver.inativo && /número da OS sai/.test(O.ver.falta) && /guardado neste aparelho/i.test(O.ver.texto) && !PLANO_PROIBIDO.test(O.ver.texto), `"${O.ver.falta}"`);
     add(g, '"‹ Voltar" sobe um degrau por vez e sai para a casa de onde a pessoa veio (c20)', O.voltou === 'casa', O.voltou);

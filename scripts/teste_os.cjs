@@ -142,7 +142,7 @@ const lerPdf = (p, expr) => p.evaluate(async e => {
     await adm.page.evaluate(() => entrarPeloAcesso()); await adm.page.waitForTimeout(200);
     const ent = await adm.page.evaluate(() => { const bs = [...document.querySelectorAll('#app .perfil-btn')];
       return { tela: telaAtual, primeiro: bs[0] ? bs[0].innerText.replace(/\s+/g, ' ') : '', iOS: bs.findIndex(b => b.dataset.osAbrir !== undefined), iCafe: bs.findIndex(b => b.dataset.atividade === 'CAFE') }; });
-    ok('a. Administrador: o cartão "Ordem de serviço" é o primeiro da tela de atividades, acima do Café', ent.tela === 'entrada' && ent.iOS === 0 && ent.iCafe === 1 && /Ordem de serviço/.test(ent.primeiro) && /OS de máquina para a oficina/.test(ent.primeiro), `${ent.primeiro} · OS=${ent.iOS} Café=${ent.iCafe}`);
+    ok('a. Administrador: o cartão "Ordem de serviço" é o primeiro da tela de atividades, acima do Café', ent.tela === 'entrada' && ent.iOS === 0 && ent.iCafe === 1 && /Ordem de serviço/.test(ent.primeiro) && /OS de máquina para oficina, torneadora ou loja/.test(ent.primeiro), `${ent.primeiro} · OS=${ent.iOS} Café=${ent.iCafe}`);
 
     const dir = await novaPagina(browser, base, { codigo: CODIGOS.DIRETORIA, chave: 'DIRETORIA' }, null);
     await dir.page.evaluate(() => entrarPeloAcesso()); await dir.page.waitForTimeout(200);
@@ -173,7 +173,7 @@ const lerPdf = (p, expr) => p.evaluate(async e => {
     const f0 = await page.evaluate(() => ({ campos: [...document.querySelectorAll('#app input, #app textarea, #app select')].map(e => e.id), chips: [...document.querySelectorAll('#app .chip')].map(c => c.textContent.trim()),
       modo: document.querySelector('#os-maq').getAttribute('inputmode'), dica: document.querySelector('#os-defeito').getAttribute('placeholder'), txt: document.querySelector('#app').innerText }));
     ok('c. O pedido tem só os campos da OS em papel: número da máquina, o que quebrou e nome (dia automático, parada em chips, sem campo de fazenda)',
-      f0.campos.join(',') === 'os-maq,os-defeito,os-nome' && f0.chips.join(',') === 'SIM,NÃO' && f0.modo === 'numeric' && /Dia: \d\d\/\d\d\/\d{4}/.test(f0.txt) && /Vereda Romaria/.test(f0.txt), `${f0.campos.join(',')} · chips ${f0.chips.join('/')} · ${f0.modo}`);
+      f0.campos.join(',') === 'os-maq,os-defeito,os-destino,os-nome' && f0.chips.join(',') === 'SIM,NÃO' && f0.modo === 'numeric' && /Dia: \d\d\/\d\d\/\d{4}/.test(f0.txt) && /Vereda Romaria/.test(f0.txt), `${f0.campos.join(',')} · chips ${f0.chips.join('/')} · ${f0.modo}`);
     ok('c. Dica do campo: "Do seu jeito. Exemplo: pino do engate"', f0.dica === 'Do seu jeito. Exemplo: pino do engate', f0.dica);
     await page.evaluate(() => { document.querySelector('#bt-os-enviar').__mesmo = true; });
     const b0 = await botao(page, '#bt-os-enviar');
@@ -189,10 +189,12 @@ const lerPdf = (p, expr) => p.evaluate(async e => {
     await page.click('#app [data-os-parada="SIM"]'); await page.waitForTimeout(60);
     const b1 = await botao(page, '#bt-os-enviar');
     await digita(page, '#os-defeito', DEFEITO);
+    const b2d = await botao(page, '#bt-os-enviar');
+    await digita(page, '#os-destino', 'Torneadora São José');
     const b2 = await botao(page, '#bt-os-enviar');
     await digita(page, '#os-nome', 'José Antônio');
     const b3 = await page.evaluate(() => { const b = document.querySelector('#bt-os-enviar'); return { ativo: !b.classList.contains('acao-off') && !b.hasAttribute('aria-disabled'), mesmo: b.__mesmo === true, sim: document.querySelector('[data-os-parada="SIM"]').classList.contains('on') }; });
-    ok('c. A cada dado o botão pede o seguinte ("o que quebrou" → "seu nome") e, com os cinco, ativa NO LUGAR (mesmo nó)', /o que quebrou/i.test(b1.falta) && /seu nome/i.test(b2.falta) && b3.ativo && b3.mesmo && b3.sim, `${b1.falta} → ${b2.falta} → ativo=${b3.ativo} mesmo nó=${b3.mesmo}`);
+    ok('c. A cada dado o botão pede o seguinte ("o que quebrou" → "para onde vai a OS" → "seu nome") e, com todos, ativa NO LUGAR (mesmo nó)', /o que quebrou/i.test(b1.falta) && /para onde vai a OS/i.test(b2d.falta) && /seu nome/i.test(b2.falta) && b3.ativo && b3.mesmo && b3.sim, `${b1.falta} → ${b2.falta} → ativo=${b3.ativo} mesmo nó=${b3.mesmo}`);
     ok('c. Formulário sem fileira além de 390 px', await larguraOk(page));
 
     /* ---------- d. conferência ---------- */
@@ -252,13 +254,24 @@ const lerPdf = (p, expr) => p.evaluate(async e => {
     const s0 = h1.sh[0] || { chaves: [], arquivos: [] };
     ok('h. "Enviar no WhatsApp" chama navigator.share SÓ com o arquivo: {files:[OS-0012-maquina-5.pdf]}, application/pdf, sem text e sem title',
       h1.sh.length === 1 && s0.chaves.join(',') === 'files' && s0.arquivos.length === 1 && s0.arquivos[0].nome === 'OS-0012-maquina-5.pdf' && s0.arquivos[0].tipo === 'application/pdf' && s0.arquivos[0].tam > 1500 && h1.links.length === 0, JSON.stringify(s0));
-    await page.evaluate(() => { window.__share.pode = false; });
+    await page.evaluate(() => { window.__share.pode = false; window.__shareReal = navigator.share; Object.defineProperty(navigator, 'share', { configurable: true, value: undefined }); });
     await page.click('#bt-os-zap'); await page.waitForTimeout(200);
-    const h2 = await page.evaluate(() => ({ sh: window.__share.chamadas.length, links: window.__links.slice(), aviso: (document.querySelector('#app [data-aviso-inline]') || {}).textContent || '' }));
-    ok('h. Aparelho que não compartilha arquivo: baixa o PDF (link com download) e explica como anexar — nenhum texto, nenhum wa.me',
-      h2.sh === 1 && h2.links.length === 1 && h2.links[0].download === 'OS-0012-maquina-5.pdf' && /^blob:/.test(h2.links[0].href) && /OS-0012-maquina-5\.pdf foi salvo/.test(h2.aviso) && /anexe/.test(h2.aviso), h2.aviso);
+    await page.evaluate(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: window.__shareReal }); });
+    const h2 = await page.evaluate(() => { const z = document.querySelector('#os-abrir-zap'); return { sh: window.__share.chamadas.length, links: window.__links.slice(), aviso: (document.querySelector('#os-zap-apos .aviso') || {}).textContent || '', zap: z ? { href: z.getAttribute('href'), alt: z.getBoundingClientRect().height, txt: z.textContent } : null }; });
+    ok('h. Aparelho que não compartilha arquivo: baixa o PDF (link com download), explica como anexar e oferece "Abrir o WhatsApp" (link sem texto nenhum, ≥ 44 px)',
+      h2.sh === 1 && h2.links.length === 1 && h2.links[0].download === 'OS-0012-maquina-5.pdf' && /^blob:/.test(h2.links[0].href) && /OS-0012-maquina-5\.pdf foi salvo/.test(h2.aviso) && /anexe/.test(h2.aviso) && h2.zap && h2.zap.href === 'https://wa.me/' && h2.zap.alt >= 44 && h2.zap.txt === 'Abrir o WhatsApp', h2.aviso + ' · ' + JSON.stringify(h2.zap));
+    /* v105: aparelho com share mas SEM canShare (iPhone antigo) e share que recusa o arquivo */
+    await page.evaluate(() => { window.__share.pode = true; window.__share.chamadas = []; window.__links = []; Object.defineProperty(navigator, 'canShare', { configurable: true, get: () => undefined }); });
+    await page.click('#bt-os-zap'); await page.waitForTimeout(150);
+    const h3 = await page.evaluate(() => ({ sh: window.__share.chamadas.map(c => c.chaves.join(',')), links: window.__links.length, apos: document.querySelector('#os-zap-apos').innerHTML }));
+    ok('h. Aparelho com share e sem canShare: tenta o share do arquivo do mesmo jeito (só files) e limpa o aviso anterior', h3.sh.length === 1 && h3.sh[0] === 'files' && h3.links === 0 && h3.apos === '', JSON.stringify(h3.sh));
+    await page.evaluate(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: () => Promise.reject(Object.assign(new Error('x'), { name: 'NotAllowedError' })) }); });
+    await page.click('#bt-os-zap'); await page.waitForTimeout(200);
+    const h4 = await page.evaluate(() => ({ links: window.__links.slice(), zap: !!document.querySelector('#os-abrir-zap') }));
+    ok('h. Share recusado pelo aparelho: o PDF é salvo e a tela oferece "Abrir o WhatsApp" — o toque nunca fica sem resposta', h4.links.length === 1 && h4.links[0].download === 'OS-0012-maquina-5.pdf' && h4.zap, JSON.stringify(h4));
+    await page.evaluate(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: window.__shareReal }); Object.defineProperty(navigator, 'canShare', { configurable: true, get: () => window.__share.pode ? (d => !!(d && d.files && d.files.length)) : undefined }); window.__share.chamadas = []; window.__links = []; });
     const fonte = await page.evaluate(() => [osMandarPdf, osClique, osEnviar, vOSVer, vOSCasa, osPdf, osRepintar].map(f => f.toString()).join('\n'));
-    ok('h. O código da OS não tem caminho de texto: nenhum "wa.me", nenhum share com text/title, nenhum resumoWhats', !/wa\.me/.test(fonte) && !/share\(\{[^}]*(text|title)/.test(fonte) && !/resumoWhats|abrirWhats/.test(fonte) && /share\(\{files:\[arq\]\}\)/.test(fonte));
+    ok('h. O código da OS não tem caminho de texto: nenhum "wa.me" com text, nenhum share com text/title, nenhum resumoWhats', !/wa\.me\/[^"]/.test(fonte) && !/[?&]text=/.test(fonte) && !/share\(\{[^}]*(text|title)/.test(fonte) && !/resumoWhats|abrirWhats/.test(fonte) && /share\(\{files:\[arq\]\}\)/.test(fonte));
     await page.evaluate(() => { window.__share.pode = true; });
 
     /* ---------- i. o PDF ---------- */
@@ -266,6 +279,11 @@ const lerPdf = (p, expr) => p.evaluate(async e => {
     ok('i. O PDF abre no vendor/pdfjs: PDF 1.4, 1 página A5 em pé (148 × 210 mm)', p1.paginas === 1 && /^%PDF-1\.4/.test(p1.cabecalho) && Math.abs(p1.w - 419.53) < 0.6 && Math.abs(p1.h - 595.28) < 0.6, `${p1.cabecalho.trim()} · ${p1.paginas} pág · ${p1.w.toFixed(1)} × ${p1.h.toFixed(1)} pt`);
     ok('i. Texto extraído traz o número (0012), a máquina (5 + nome) e "mangueira do pistão hidráulico" com acento e cedilha',
       p1.texto.includes('0012') && /NÚMERO DA MÁQUINA/.test(p1.texto) && /\b5\b/.test(p1.texto) && /Trator MF 265 \(COD 5\)/.test(p1.texto) && p1.texto.includes(DEFEITO) && p1.texto.includes('José Antônio') && p1.texto.includes('Vereda Romaria'), p1.texto.slice(0, 330));
+    const pd = await lerPdf(page, 'osPdf(Object.assign({}, D.osMaquina[0], { destino: "" }))');
+    ok('i. v105 — o PDF traz para onde a OS vai ("VAI PARA … Torneadora São José"); OS antiga, sem destino, sai sem a casa e continua em 1 página',
+      /VAI PARA/.test(p1.texto) && p1.texto.includes('Torneadora São José') && pd.paginas === 1 && !/VAI PARA/.test(pd.texto) && pd.texto.includes('José Antônio'), '');
+    const jd = await page.evaluate(() => { osRasc = osNovoRasc(); const h = vOSForm(); osRasc = null; osSalvarRasc(); return { usados: osDestinosUsados(), chip: /data-os-destino="Torneadora São José"/.test(h) }; });
+    ok('v105 — destino já usado neste aparelho vira chip no pedido seguinte (um toque preenche)', jd.usados.includes('Torneadora São José') && jd.usados.length <= 6 && jd.chip, jd.usados.join(' · '));
     ok('i. O PDF reproduz a OS em papel: cabeçalho, passos 1, 2 e 3, tabela da oficina, caixas e rodapé',
       ['ORDEM DE SERVIÇO', 'Grupo LGS · sem o número, a oficina não recebe', 'Nº DA OS', '1 · Pedido feito no aplicativo', 'DIA', 'A MÁQUINA ESTÁ PARADA?', 'SIM', 'NÃO', 'FAZENDA', 'O QUE QUEBROU', 'QUEM PEDIU',
         '2 · A oficina preenche', 'O que foi feito', 'Valor R$', 'Pedido', 'Extra 1', 'Extra 2', 'Extra 3', 'TOTAL', 'Extra só com "pode fazer".', '3 · Quem recebe a peça de volta preenche', 'NOME', 'Peça velha voltou', 'Ficou bom', 'Não ficou',
@@ -291,7 +309,7 @@ const lerPdf = (p, expr) => p.evaluate(async e => {
       return { txt: li.innerText.replace(/\s+/g, ' '), umaLinha: pv.getBoundingClientRect().height < 26, btAtivo: !bt.classList.contains('acao-off'), btTxt: bt.textContent.trim(), alvo: Math.min(bt.getBoundingClientRect().height, li.querySelector('[data-os-ver]').getBoundingClientRect().height), busca: !!document.querySelector('#os-busca') }; });
     ok('k. Lista compacta: "OS nº 0012 · máquina 5 · dia", prévia de uma linha do defeito e "Enviar PDF" (alvos ≥ 44 px)', !!k1 && /OS nº 0012/.test(k1.txt) && /máquina 5/.test(k1.txt) && /\d\d\/\d\d\/\d{4}/.test(k1.txt) && k1.txt.includes(DEFEITO) && k1.umaLinha && k1.btAtivo && k1.btTxt === 'Enviar PDF' && k1.alvo >= 44 && !k1.busca, k1 && k1.txt);
     await page.click('#os-lista [data-os-zap]'); await page.waitForTimeout(120);
-    ok('k. "Enviar PDF" da lista manda o mesmo arquivo de novo', await page.evaluate(() => { const c = window.__share.chamadas; return c.length === 2 && c[1].chaves.join(',') === 'files' && c[1].arquivos[0].nome === 'OS-0012-maquina-5.pdf'; }));
+    ok('k. "Enviar PDF" da lista manda o mesmo arquivo de novo', await page.evaluate(() => { const c = window.__share.chamadas; const u = c[c.length - 1]; return c.length === 1 && u.chaves.join(',') === 'files' && u.arquivos[0].nome === 'OS-0012-maquina-5.pdf'; }));
     /* leitura do banco (simulada): OS de outro aparelho da mesma fazenda entra; de outra fazenda, o filtro é do banco */
     await page.evaluate(() => { window.__banco.leitura = [{ numero: 13, criado_em: '2026-12-30T15:00:00Z', payload: { id: 'osoutro1', unidadeId: 'f23', fazendaNome: 'Vereda Romaria', maquinaNumero: '45', data: '2026-12-30', parada: 'NAO', defeito: 'pino do engate', solicitante: 'Maria', numero: 13 } }]; });
     await sincronizar(page);
@@ -304,7 +322,7 @@ const lerPdf = (p, expr) => p.evaluate(async e => {
     const k3 = await page.evaluate(() => ({ vis: [...document.querySelectorAll('#os-lista li[data-os-linha]')].filter(li => li.getClientRects().length).length, total: document.querySelectorAll('#os-lista li[data-os-linha]').length, mais: (document.querySelector('#bt-os-todas') || {}).textContent || '' }));
     ok('k. Lista com mais de 12 OS ganha busca (por número, máquina ou defeito) e mostra as 20 mais novas + "＋N mais antigas"', k3.total === 26 && k3.vis === 1 && /＋6 mais antigas/.test(k3.mais), JSON.stringify(k3));
     await digita(page, '#os-busca', '');
-    ok('k. Lista sem fileira além de 390 px', await larguraOk(page));
+    ok('k. Lista sem fileira além de 390 px', await larguraOk(page), await page.evaluate(() => [...document.querySelectorAll('#app *')].filter(el => el.getBoundingClientRect().width && el.getBoundingClientRect().right > 390.5).slice(0, 3).map(el => el.tagName + '#' + el.id + '.' + el.className + ' ' + Math.round(el.getBoundingClientRect().right)).join(' | ') + ' sw=' + document.documentElement.scrollWidth));
     ok('l. Telas da OS sem termo de cobrança', !PROIBIDO.test(await texto(page)));
     todosErros.push(...ger.erros); nativos.push(await page.evaluate(() => window.__nativos)); await ger.ctx.close();
 
@@ -313,7 +331,7 @@ const lerPdf = (p, expr) => p.evaluate(async e => {
     await rec.page.evaluate(() => entrarPeloAcesso()); await rec.page.waitForTimeout(250);
     const rc0 = await rec.page.evaluate(() => ({ papel: sessao && sessao.papel, porta: document.querySelectorAll('#app [data-os-abrir]').length }));
     await rec.page.click('#app [data-os-abrir]'); await rec.page.click('#bt-os-nova'); await rec.page.waitForTimeout(100);
-    await digita(rec.page, '#os-maq', '9998'); await rec.page.click('#app [data-os-parada="NAO"]'); await digita(rec.page, '#os-defeito', 'pneu furado'); await digita(rec.page, '#os-nome', 'Ana');
+    await digita(rec.page, '#os-maq', '9998'); await rec.page.click('#app [data-os-parada="NAO"]'); await digita(rec.page, '#os-defeito', 'pneu furado'); await digita(rec.page, '#os-destino', 'Borracharia Central'); await digita(rec.page, '#os-nome', 'Ana');
     await rec.page.evaluate(() => { window.__banco.modo = 'recusa'; });
     await rec.page.click('#bt-os-enviar'); await rec.page.waitForTimeout(80); await rec.page.click('#bt-dialogo-sim'); await rec.page.waitForTimeout(700);
     await sincronizar(rec.page);
@@ -337,7 +355,7 @@ const lerPdf = (p, expr) => p.evaluate(async e => {
     ok('j. Administrador: "Qual fazenda?" com as fazendas-mãe sem repetição (Vereda uma vez, não três), nada escolhido de antemão', !!j1 && /Qual fazenda\?/i.test(j1.rot) && j1.ops.length === j1.unicos && j1.ops.length === j1.maes && j1.vereda === 1 && /toque para escolher/.test(j1.primeira) && j1.valor === '', j1 && `${j1.ops.length} fazendas · Vereda ×${j1.vereda}`);
     const j2 = await botao(pa, '#bt-os-enviar');
     ok('j. Sem fazenda, "Enviar OS" pede a fazenda primeiro', j2 && j2.inativo && /de qual fazenda/i.test(j2.falta), j2 && j2.falta);
-    await pa.selectOption('#os-fz', { label: 'Vereda' }); await digita(pa, '#os-maq', '45'); await pa.click('#app [data-os-parada="SIM"]'); await digita(pa, '#os-defeito', 'pino do engate'); await digita(pa, '#os-nome', 'Escritório');
+    await pa.selectOption('#os-fz', { label: 'Vereda' }); await digita(pa, '#os-maq', '45'); await pa.click('#app [data-os-parada="SIM"]'); await digita(pa, '#os-defeito', 'pino do engate'); await digita(pa, '#os-destino', 'Loja de peças'); await digita(pa, '#os-nome', 'Escritório');
     await pa.click('#bt-os-enviar'); await pa.waitForTimeout(80); await pa.click('#bt-dialogo-sim'); await pa.waitForTimeout(500);
     const j3 = await pa.evaluate(() => ({ o: D.osMaquina[0], fz: localStorage.getItem('bdf:osFz') }));
     ok('j. A OS do Administrador guarda a fazenda-mãe escolhida (unidadeId f22, "Vereda")', j3.o && j3.o.unidadeId === 'f22' && j3.o.fazendaNome === 'Vereda' && j3.fz === 'f22', j3.o && `${j3.o.unidadeId} · ${j3.o.fazendaNome}`);
@@ -365,7 +383,7 @@ const lerPdf = (p, expr) => p.evaluate(async e => {
   const falhas = provas.filter(p => !p.ok);
   if (process.argv.includes('--json')) console.log(JSON.stringify({ total: provas.length, falhas: falhas.length, provas }, null, 1));
   else {
-    console.log('\nOrdem de serviço de máquina (v104) — ' + provas.length + ' provas, sem rede, 390 px, banco simulado\n');
+    console.log('\nOrdem de serviço de máquina (v104, v105) — ' + provas.length + ' provas, sem rede, 390 px, banco simulado\n');
     provas.forEach(p => console.log((p.ok ? '✅ ' : '❌ ') + p.nome + (p.detalhe && !p.ok ? '\n     → ' + p.detalhe : '')));
     console.log('\n' + (falhas.length ? '❌ ' + falhas.length + ' prova(s) falharam' : '✅ todas as ' + provas.length + ' provas passaram'));
   }
