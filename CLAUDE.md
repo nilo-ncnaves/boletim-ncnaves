@@ -1331,6 +1331,11 @@ atividades e a mesma porta (`portaOS()`) nas três casas.
   que não compartilha arquivo (ou recusa o arquivo) BAIXA o PDF, a tela
   explica como anexar e oferece "Abrir o WhatsApp" (desde a v105; link
   `https://wa.me/` SEM texto nenhum — abrir o aplicativo não é enviar texto).
+- **A OS é da empresa, nunca do prestador (desde a v106).** Nenhuma faixa
+  da folha é para a oficina, torneadora ou loja preencher: autorização,
+  recebimento e fechamento são de gente nossa, e ao prestador vai só o aviso
+  de que a nota deve trazer o número da OS e que extra depende de
+  autorização. Não recolocar espaço para o prestador escrever.
 - **OS enviada não se edita nem se apaga** (cancelar, quando existir, é
   status). Por isso o envio tem a conferência do diálogo único.
 - Conferência: `node scripts/teste_os.cjs` (banco simulado, sem rede) e

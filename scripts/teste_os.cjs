@@ -284,17 +284,19 @@ const lerPdf = (p, expr) => p.evaluate(async e => {
       /VAI PARA/.test(p1.texto) && p1.texto.includes('Torneadora São José') && pd.paginas === 1 && !/VAI PARA/.test(pd.texto) && pd.texto.includes('José Antônio'), '');
     const jd = await page.evaluate(() => { osRasc = osNovoRasc(); const h = vOSForm(); osRasc = null; osSalvarRasc(); return { usados: osDestinosUsados(), chip: /data-os-destino="Torneadora São José"/.test(h) }; });
     ok('v105 — destino já usado neste aparelho vira chip no pedido seguinte (um toque preenche)', jd.usados.includes('Torneadora São José') && jd.usados.length <= 6 && jd.chip, jd.usados.join(' · '));
-    ok('i. O PDF reproduz a OS em papel: cabeçalho, passos 1, 2 e 3, tabela da oficina, caixas e rodapé',
+    ok('i. v106 — a OS é nossa: faixas 1 (pedido), 2 (autorização), 3 (recebimento) e 4 (fechamento), aviso ao prestador, e NENHUM espaço para a oficina preencher',
       ['ORDEM DE SERVIÇO', 'Grupo LGS · sem o número, a oficina não recebe', 'Nº DA OS', '1 · Pedido feito no aplicativo', 'DIA', 'A MÁQUINA ESTÁ PARADA?', 'SIM', 'NÃO', 'FAZENDA', 'O QUE QUEBROU', 'QUEM PEDIU',
-        '2 · A oficina preenche', 'O que foi feito', 'Valor R$', 'Pedido', 'Extra 1', 'Extra 2', 'Extra 3', 'TOTAL', 'Extra só com "pode fazer".', '3 · Quem recebe a peça de volta preenche', 'NOME', 'Peça velha voltou', 'Ficou bom', 'Não ficou',
-        'OS aberta pelo aplicativo Boletim em '].every(s => p1.texto.includes(s)) && /em \d\d\/\d\d\/\d{4} \d\d:\d\d/.test(p1.texto) && p1.fora.length === 0,
-      ['2 · A oficina preenche', 'Extra só com "pode fazer".', 'Não ficou'].filter(s => !p1.texto.includes(s)).join(' | ') || 'todos os rótulos presentes; nada fora da folha');
+        '2 · Autorização — só a nossa empresa preenche', 'QUEM AUTORIZOU', 'VALOR ORÇADO R$', '3 · Recebimento — quem recebe o serviço de volta', 'NOME', 'Peça velha voltou', 'Ficou bom', 'Não ficou',
+        '4 · Fechamento — escritório', 'Nº DA NOTA', 'VALOR FINAL R$', 'PRESTADOR DE SERVIÇO: não escreva nesta OS.', 'A nota deve trazer o número desta OS.',
+        'OS aberta pelo aplicativo Boletim em '].every(s => p1.texto.includes(s)) && /em \d\d\/\d\d\/\d{4} \d\d:\d\d/.test(p1.texto) && p1.fora.length === 0
+        && !/A oficina preenche|O que foi feito|Extra 1|pode fazer/.test(p1.texto),
+      ['2 · Autorização — só a nossa empresa preenche', '4 · Fechamento — escritório', 'PRESTADOR DE SERVIÇO: não escreva nesta OS.'].filter(s => !p1.texto.includes(s)).join(' | ') || 'todos os rótulos presentes; nada fora da folha');
     const palavras = Array.from({ length: 150 }, (_, i) => 'peça' + (i + 1));
     const longo = 'Vazamento de óleo na ' + DEFEITO + ' — ' + palavras.join(' ') + ' Fim-do-relato.';
     await page.evaluate(t => { window.__osLonga = { ...D.osMaquina[0], defeito: t, numero: 12345, maquinaNumero: '1234', maquinaNome: 'Colhedora de café automotriz com nome bem comprido para testar a quebra (COD 1234)' }; }, longo);
     const p2 = await lerPdf(page, 'osPdf(window.__osLonga)');
     const faltam = palavras.filter(w => !new RegExp('\\b' + w + '\\b').test(p2.texto));
-    ok(`i. Texto bem longo (${longo.length} caracteres) continua INTEIRO, numa página só e dentro da folha`, p2.paginas === 1 && faltam.length === 0 && p2.texto.includes('Fim-do-relato.') && p2.texto.includes(DEFEITO) && p2.fora.length === 0 && p2.texto.includes('TOTAL') && p2.texto.includes('Não ficou'),
+    ok(`i. Texto bem longo (${longo.length} caracteres) continua INTEIRO, numa página só e dentro da folha`, p2.paginas === 1 && faltam.length === 0 && p2.texto.includes('Fim-do-relato.') && p2.texto.includes(DEFEITO) && p2.fora.length === 0 && p2.texto.includes('VALOR FINAL R$') && p2.texto.includes('PRESTADOR DE SERVIÇO') && p2.texto.includes('Não ficou'),
       `faltam ${faltam.length} palavras · fora da folha: ${p2.fora.length} · menor corpo ${p2.menorCorpo.toFixed(1)} pt`);
     const palavrao = 'x'.repeat(400);
     await page.evaluate(t => { window.__osLonga2 = { ...D.osMaquina[0], defeito: t }; }, palavrao);
@@ -383,7 +385,7 @@ const lerPdf = (p, expr) => p.evaluate(async e => {
   const falhas = provas.filter(p => !p.ok);
   if (process.argv.includes('--json')) console.log(JSON.stringify({ total: provas.length, falhas: falhas.length, provas }, null, 1));
   else {
-    console.log('\nOrdem de serviço de máquina (v104, v105) — ' + provas.length + ' provas, sem rede, 390 px, banco simulado\n');
+    console.log('\nOrdem de serviço de máquina (v104 a v106) — ' + provas.length + ' provas, sem rede, 390 px, banco simulado\n');
     provas.forEach(p => console.log((p.ok ? '✅ ' : '❌ ') + p.nome + (p.detalhe && !p.ok ? '\n     → ' + p.detalhe : '')));
     console.log('\n' + (falhas.length ? '❌ ' + falhas.length + ' prova(s) falharam' : '✅ todas as ' + provas.length + ' provas passaram'));
   }

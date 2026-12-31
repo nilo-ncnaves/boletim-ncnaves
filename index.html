@@ -9841,7 +9841,7 @@ function impRodar(){
    ESTADO.md). Estado local: cadNav (pilha de telas, para o Voltar levar
    sempre ao nível anterior) e cadUI (busca, confirmação inline, "Salvo").
    ==================================================================== */
-const APP_VERSAO="v105";
+const APP_VERSAO="v106";
 let cadNav=[];
 let cadUI={ busca:"", filtro:"", confirma:"", flash:"", foco:"", form:null, novo:"", mais:false, zona:false, msg:"", saltos:false };
 const cadAtual=()=>cadNav[cadNav.length-1]||{v:"menu"};
@@ -12388,7 +12388,7 @@ function vOSVer(o){
     </div>
     ${botaoAvanco("bt-os-zap",{rotulo:"📲 Enviar no WhatsApp", aria:"Enviar no WhatsApp", falta:o.numero?"":OS_FALTA_NUMERO, attrs:`data-os-zap="${esc(o.id)}"`})}
     <div id="os-zap-apos"></div>
-    <p class="mut mt" style="font-size:.8rem">Ao tocar, escolha o WhatsApp e depois a conversa. Vai o arquivo PDF da OS, pronto para imprimir; a oficina e quem recebe a peça preenchem o resto à caneta.</p>
+    <p class="mut mt" style="font-size:.8rem">Ao tocar, escolha o WhatsApp e depois a conversa. Vai o arquivo PDF da OS. Você pode mandar para o grupo, para o escritório ou para quem quiser. A OS é nossa: o prestador de serviço não escreve nela.</p>
     <button class="btn sec mt" data-voltar="1">‹ Voltar às OS</button>`;
 }
 /* depois de desenhar a tela "os": campos do pedido gravam no rascunho e o "Enviar OS" troca de estado NO LUGAR */
@@ -12505,7 +12505,8 @@ async function baixarOS(){
 
 /* ---- PDF da OS: gerador mínimo (PDF 1.4, uma página A5, Helvetica/Helvetica-Bold em WinAnsi), síncrono e sem
    biblioteca — o navigator.share precisa acontecer dentro do toque (o iPhone exige o gesto). Reproduz a OS em papel:
-   passo 1 preenchido pelo app; passos 2 (oficina) e 3 (quem recebe a peça) em branco, para a caneta. ---- */
+   passo 1 preenchido pelo app; desde a v106 as faixas 2 (autorização), 3 (recebimento) e 4 (fechamento) são SÓ da
+   empresa — o prestador de serviço não escreve na OS (decisão do Nilo, 31/12/2026). ---- */
 const OS_CP1252={0x20AC:128,0x201A:130,0x0192:131,0x201E:132,0x2026:133,0x2020:134,0x2021:135,0x02C6:136,0x2030:137,0x0160:138,0x2039:139,0x0152:140,0x017D:142,
   0x2018:145,0x2019:146,0x201C:147,0x201D:148,0x2022:149,0x2013:150,0x2014:151,0x02DC:152,0x2122:153,0x0161:154,0x203A:155,0x0153:156,0x017E:158,0x0178:159};
 /* texto → bytes WinAnsi (um caractere por byte); o que a fonte padrão não tem vira "?" */
@@ -12591,7 +12592,7 @@ function osPdf(o){
   txt(meio+8,y+24,o.fazendaNome||"",10,true,{max:IW/2-16});
   linha(meio,y,meio,y+32); y+=32; linha(M,y,M+IW,y);
   /* o que quebrou: a caixa cresce e, se preciso, o corpo diminui — texto longo fica inteiro dentro da moldura */
-  const FIXO=28+8+16+16+5*22+12+6+16+26+28, teto=(H-32)-y-FIXO-16;   /* altura máxima para as linhas do defeito */
+  const FIXO=28+(8+16+32)+(6+16+26+28)+(6+16+32)+8+30, teto=(H-32)-y-FIXO-16;   /* altura máxima para as linhas do defeito */
   let corpo=10.5, ls=osPdfQuebra(o.defeito||"",corpo,IW-16);
   while(corpo>3 && ls.length*corpo*1.25>teto){ corpo-=0.5; ls=osPdfQuebra(o.defeito||"",corpo,IW-16); }
   const altD=Math.max(58, 16+ls.length*corpo*1.25+6);
@@ -12603,24 +12604,36 @@ function osPdf(o){
   else { rot(M+8,y+11,"QUEM PEDIU"); txt(M+8,y+23,o.solicitante||"",10,true,{max:IW-16}); }
   y+=28; caixa(M,y1,IW,y-y1,1);
 
-  /* 2 · oficina */
-  const sobra=Math.max(0,(H-32)-(y+8+16+16+5*22+12+6+16+26+28)), LH=22+Math.min(9,sobra/5);
-  y=faixa(y+8,"2 · A oficina preenche");
-  const y2=y, c1=M+62, c2=M+IW-92;
-  txt(c1+6,y+11,"O que foi feito",8,true); txt(c2+6,y+11,"Valor R$",8,true);
-  y+=16; linha(M,y,M+IW,y);
-  ["Pedido","Extra 1","Extra 2","Extra 3","TOTAL"].forEach((s,i)=>{ txt(M+8,y+LH/2+3,s,9,i===4); y+=LH; if(i<4) linha(M,y,M+IW,y,i===3?1.2:0.6); });
-  linha(c1,y2,c1,y); linha(c2,y2,c2,y); caixa(M,y2,IW,y-y2,1);
-  txt(M,y+9,"Extra só com \"pode fazer\".",7,false,{cinza:0.25});
-  y+=12;
+  /* v106 (decisão do Nilo, 31/12/2026): a OS é NOSSA — o prestador de serviço não escreve nela. As faixas 2, 3 e 4 são
+     preenchidas só por gente da empresa (quem autoriza, quem recebe de volta, o escritório); ao prestador vai só o aviso. */
+  const campo=(x,yy,w,s)=>{ rot(x+8,yy+11,s); linha(x+8,yy+26,x+w-8,yy+26,0.6); };
+  const t3=IW/3;
+  /* 2 · autorização */
+  y=faixa(y+8,"2 · Autorização — só a nossa empresa preenche");
+  const y2=y;
+  campo(M,y,t3+20,"QUEM AUTORIZOU"); campo(M+t3+20,y,t3-10,"VALOR ORÇADO R$"); campo(M+2*t3+10,y,t3-10,"DATA");
+  linha(M+t3+20,y,M+t3+20,y+32); linha(M+2*t3+10,y,M+2*t3+10,y+32);
+  y+=32; caixa(M,y2,IW,y-y2,1);
 
-  /* 3 · quem recebe a peça */
-  y=faixa(y+6,"3 · Quem recebe a peça de volta preenche");
+  /* 3 · quem recebe o serviço de volta */
+  y=faixa(y+6,"3 · Recebimento — quem recebe o serviço de volta");
   const y3=y;
   rot(M+8,y+11,"NOME"); linha(M+40,y+20,M+IW-10,y+20,0.6);
   y+=26; linha(M,y,M+IW,y);
   [["Peça velha voltou",M+8],["Ficou bom",M+150],["Não ficou",M+262]].forEach(p=>marca(p[1],y+8,p[0],false));
   y+=28; caixa(M,y3,IW,y-y3,1);
+
+  /* 4 · fechamento */
+  y=faixa(y+6,"4 · Fechamento — escritório");
+  const y4=y;
+  campo(M,y,t3+20,"Nº DA NOTA"); campo(M+t3+20,y,t3-10,"VALOR FINAL R$"); campo(M+2*t3+10,y,t3-10,"DATA");
+  linha(M+t3+20,y,M+t3+20,y+32); linha(M+2*t3+10,y,M+2*t3+10,y+32);
+  y+=32; caixa(M,y4,IW,y-y4,1);
+
+  /* aviso ao prestador */
+  y+=8; caixa(M,y,IW,30,1.2);
+  txt(M+8,y+12,"PRESTADOR DE SERVIÇO: não escreva nesta OS. Ela é um documento do Grupo LGS.",7.5,true,{max:IW-16});
+  txt(M+8,y+23,"A nota deve trazer o número desta OS. Serviço extra só com autorização do Grupo LGS.",7.5,false,{max:IW-16});
   txt(M,H-12,"OS aberta pelo aplicativo Boletim em "+(o.abertaEm||fmtData(o.data)),6.5,false,{cinza:0.35});
 
   /* montagem: objetos, tabela xref e trailer */
