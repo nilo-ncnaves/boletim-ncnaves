@@ -4,7 +4,7 @@ Fotografia atual do Boletim NCNaves. TODA tarefa que mudar
 comportamento, catálogo, chave ou versão DEVE atualizar este arquivo
 no mesmo pull request (regra no CLAUDE.md).
 
-**Versão atual: v104** (rodapé da tela inicial + cache do sw.js).
+**Versão atual: v105** (rodapé da tela inicial + cache do sw.js).
 
 ## Unidades operacionais (fazenda física + atividade)
 - ☕ Café: Água Limpa (f01), Rio Preto-Lagamar — Café (f03c),
@@ -87,7 +87,7 @@ Pedido do Nilo em 30/12/2026: o funcionário abre a OS de máquina pelo app e
 manda para a oficina pelo WhatsApp. Regra permanente em CLAUDE.md, item c23;
 checagem em docs/definicao-de-pronto.md, item 29.
 - **Portas.** Na tela "Qual é a sua atividade?" o cartão **🔧 Ordem de
-  serviço** ("OS de máquina para a oficina") é o PRIMEIRO, acima do Café.
+  serviço** ("OS de máquina para oficina, torneadora ou loja") é o PRIMEIRO, acima do Café.
   Quem tem código de uma unidade cai direto na casa e nunca vê essa tela:
   por isso as três casas (gerente, pós-colheita, confinamento) têm o MESMO
   botão `portaOS()` — "🔧 Ordem de serviço de máquina" — logo acima de
@@ -105,7 +105,20 @@ checagem em docs/definicao-de-pronto.md, item 29.
   "Qual fazenda?" na lista nativa das fazendas-mãe sem repetição (Vereda uma
   vez, não três); vem escolhida a fazenda da casa aberta ou a da última OS do
   aparelho (`bdf:osFz`). Grava `unidadeId` = id da fazenda-mãe e `fazendaNome`.
-- **O pedido tem cinco coisas e nada mais:** número da máquina (teclado
+- **v105 (31/12/2026, pedido do Nilo depois do primeiro teste):** (1) campo
+  novo **"Para onde vai a OS"** (nome da oficina, torneadora ou loja; texto
+  até 60 caracteres, chave `destino` no payload — sem mudança no banco; os
+  até 6 destinos já usados no aparelho viram chips que preenchem o campo;
+  entra na conferência, na tela da OS, na lista, na busca e no PDF, casa "VAI
+  PARA" ao lado de "QUEM PEDIU"; OS da v104, sem destino, sai sem a casa).
+  (2) **Envio do PDF reforçado:** aparelho com `share` e sem `canShare`
+  tenta o arquivo do mesmo jeito; se o aparelho não compartilha ou recusa o
+  arquivo, o PDF é salvo e a tela mostra "Abrir o WhatsApp" (link sem
+  texto); erro ao montar o PDF vira aviso na tela, nunca toque sem resposta.
+  Diagnóstico do teste do Nilo: até 02:55 UTC de 31/12 nenhuma OS tinha
+  chegado ao banco e nenhum aparelho tinha sincronizado na v104 — sem número
+  o botão do WhatsApp fica inativo. Não testado em iPhone real daqui.
+- **O pedido tinha cinco coisas na v104 (seis desde a v105):** número da máquina (teclado
   numérico; se bate com `D.maquinas` pelo `codDe`, mostra o nome como
   conferência e guarda `maquinaId`/`maquinaNome`; número fora do cadastro é
   aceito sem aviso), dia (hoje em Brasília, automático, só mostrado), "A
@@ -165,7 +178,7 @@ checagem em docs/definicao-de-pronto.md, item 29.
 - **O que ficou de fora (sugestões, não construídas):** registrar no app a
   volta da peça (passo 3), cancelar OS por status, lista de OS no painel da
   Diretoria. Ver PENDÊNCIAS.
-- **Provas:** `node scripts/teste_os.cjs` (52 provas, sem rede, banco
+- **Provas:** `node scripts/teste_os.cjs` (56 provas, sem rede, banco
   simulado — nenhum teste chama a função de verdade, porque cada chamada com
   id novo gasta um número real); `scripts/checar-poluicao.cjs`, grupo "22.
   Ordem de serviço de máquina"; `scripts/regressao_render.cjs` contra

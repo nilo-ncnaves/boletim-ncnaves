@@ -3737,7 +3737,7 @@ function vEntrada(){
     ${planPastilhasHtml()}
     <p class="mut mb centro">Qual é a sua atividade?</p>
     ${acaoOk("os_maquina")?`<button class="perfil-btn" data-os-abrir="1" style="border-left:4px solid var(--tinta-2)"><span class="ava">🔧</span>
-      <span><b>Ordem de serviço</b><span class="mut">OS de máquina para a oficina</span></span></button>`:""}
+      <span><b>Ordem de serviço</b><span class="mut">OS de máquina para oficina, torneadora ou loja</span></span></button>`:""}
     ${temAtv("CAFE")?`<button class="perfil-btn" data-atividade="CAFE" style="border-left:4px solid var(--cereja)"><span class="ava">☕</span>
       <span><b>Café</b><span class="mut">Boletim das lavouras de café</span></span></button>`:""}
     ${temAtv("GRAOS")?`<button class="perfil-btn" data-atividade="GRAOS" style="border-left:4px solid var(--amarelo)"><span class="ava">🌾</span>
@@ -9841,7 +9841,7 @@ function impRodar(){
    ESTADO.md). Estado local: cadNav (pilha de telas, para o Voltar levar
    sempre ao nível anterior) e cadUI (busca, confirmação inline, "Salvo").
    ==================================================================== */
-const APP_VERSAO="v104";
+const APP_VERSAO="v105";
 let cadNav=[];
 let cadUI={ busca:"", filtro:"", confirma:"", flash:"", foco:"", form:null, novo:"", mais:false, zona:false, msg:"", saltos:false };
 const cadAtual=()=>cadNav[cadNav.length-1]||{v:"menu"};
@@ -12288,7 +12288,7 @@ const osOrdenadas=()=>{ const maes=osMaes().map(m=>m.id), e=escopoAtual(), tudo=
 function osNovoRasc(){
   const maes=osMaes(), daCasa=(sessao&&sessao.fazendaId)?maeIdDe(sessao.fazendaId):"";
   const fz = maes.length===1 ? maes[0].id : (maes.some(m=>m.id===daCasa)?daCasa:(maes.some(m=>m.id===osFzLembrada)?osFzLembrada:""));
-  return { unidadeId:fz, maquinaNumero:"", parada:"", defeito:"", solicitante:osNomeLembrado||((typeof nomeRespLembrado!=="undefined"&&nomeRespLembrado)||"") };
+  return { unidadeId:fz, maquinaNumero:"", parada:"", defeito:"", destino:"", solicitante:osNomeLembrado||((typeof nomeRespLembrado!=="undefined"&&nomeRespLembrado)||"") };
 }
 const osSalvarRasc=()=>{ if(osRasc) Persist.set("bdf:rascos", JSON.stringify(osRasc)); else Persist.del("bdf:rascos"); };
 /* pré-condição VISÍVEL do "Enviar OS" (c10): diz a próxima ação, nunca "campo obrigatório" */
@@ -12298,8 +12298,16 @@ function osFalta(r){
   if(!osSoDigitos(r.maquinaNumero)) return "Digite o número pintado na máquina";
   if(r.parada!=="SIM" && r.parada!=="NAO") return "Marque se a máquina está parada";
   if(!String(r.defeito||"").trim()) return "Escreva o que quebrou";
+  if(!String(r.destino||"").trim()) return "Escreva para onde vai a OS";
   if(!String(r.solicitante||"").trim()) return "Escreva o seu nome";
   return "";
+}
+/* v105: para onde a OS vai (oficina, torneadora ou loja) — os destinos já usados viram chips que preenchem o campo */
+const OS_DESTINOS_MAX=6;
+function osDestinosUsados(){
+  const vistos=new Set(), r=[];
+  osOrdenadas().forEach(o=>{ const d=String(o.destino||"").trim().replace(/\s+/g," "), k=d.toLowerCase(); if(d && !vistos.has(k)){ vistos.add(k); r.push(d); } });
+  return r.slice(0,OS_DESTINOS_MAX);
 }
 const OS_FALTA_NUMERO="O número da OS sai quando o celular pegar sinal";
 const osRotMaq=o=>"máquina "+(o.maquinaNumero||"?");
@@ -12321,22 +12329,22 @@ function vOSCasa(){
   const lista=osOrdenadas(), maes=osMaes(); osSig=osAssinatura();
   const naFilaOS=lista.find(o=>naFila("os",o.id));
   const onde = maes.length===1 ? "em "+maes[0].nome : "nas fazendas deste aparelho";
-  const linha=(o,i)=>`<li data-os-linha="${esc(o.id)}" data-nome="${esc([osNum(o.numero),o.maquinaNumero,o.maquinaNome,o.defeito,o.fazendaNome,o.solicitante].join(" "))}"${(!osVerTodas&&i>=OS_LISTA_MAX)?' style="display:none" data-os-extra="1"':""}>
+  const linha=(o,i)=>`<li data-os-linha="${esc(o.id)}" data-nome="${esc([osNum(o.numero),o.maquinaNumero,o.maquinaNome,o.defeito,o.destino,o.fazendaNome,o.solicitante].join(" "))}"${(!osVerTodas&&i>=OS_LISTA_MAX)?' style="display:none" data-os-extra="1"':""}>
       <button class="linha-flex" style="width:100%;text-align:left;min-height:44px" data-os-ver="${esc(o.id)}">
         <span class="cresce"><b class="num">${o.numero?"OS nº "+osNum(o.numero):"OS aguardando número"}</b> <span class="mut">· ${esc(osRotMaq(o))} · ${fmtData(o.data)}${maes.length>1&&o.fazendaNome?" · "+esc(o.fazendaNome):""}</span>
-          <span class="mut os-previa">${esc(String(o.defeito||"").replace(/\s+/g," "))}</span></span>
+          <span class="mut os-previa">${o.destino?esc(o.destino)+" · ":""}${esc(String(o.defeito||"").replace(/\s+/g," "))}</span></span>
         <span class="mut">›</span></button>
       ${botaoAvanco("bt-os-zap-"+o.id,{rotulo:"Enviar PDF", aria:"Enviar PDF da OS", classe:"btn suave mini", falta:o.numero?"":OS_FALTA_NUMERO, attrs:`data-os-zap="${esc(o.id)}"`})}
     </li>`;
   const vazio = osBaixa.estado==="carregando" ? htmlEstado("carregando",{que:"as ordens de serviço"},{tag:"li"})
     : osBaixa.estado==="erro" ? htmlEstado("erro",{que:"as ordens de serviço"},{tag:"li",acao:true})
     : htmlEstado("vazio",{que:"ordem de serviço registrada", onde, dica:"As OS aparecem aqui depois do primeiro envio."},{tag:"li"});
-  return topo("Ordem de serviço","OS de máquina para a oficina",true)
+  return topo("Ordem de serviço","Oficina, torneadora ou loja",true)
     +(naFilaOS?osFaixa(naFilaOS):"")
     +`<button class="btn" id="bt-os-nova">${osRasc?"Continuar OS":"Abrir OS"}</button>
     ${osRasc?`<div class="aviso mt">📝 Você tem uma OS começada neste aparelho. Ela não se perde sem internet.</div>`:""}
     <div class="cartao mt"><h3>OS abertas</h3>
-      ${lista.length>12?`<input class="cad-busca mt" id="os-busca" placeholder="Buscar por número, máquina ou defeito…" autocomplete="off">`:""}
+      ${lista.length>12?`<input class="cad-busca mt" id="os-busca" placeholder="Buscar por número, máquina, defeito ou oficina…" autocomplete="off">`:""}
       <ul class="lista-limpa" id="os-lista">${lista.map(linha).join("")||vazio}</ul>
       ${(!osVerTodas&&lista.length>OS_LISTA_MAX)?`<button class="btn suave mini mt" id="bt-os-todas">＋${lista.length-OS_LISTA_MAX} mais antigas</button>`:""}
       ${(lista.length&&osBaixa.estado==="erro")?htmlEstado("erro",{que:"as OS dos outros aparelhos"},{acao:true,classe:"mut mt"}):""}
@@ -12345,8 +12353,8 @@ function vOSCasa(){
 }
 function vOSForm(){
   const r=osRasc||(osRasc=osNovoRasc()), maes=osMaes(), m=osMaqDoNumero(r.maquinaNumero);
-  const umaMae=maes.length===1;
-  return topo("Nova ordem de serviço","Pedido para a oficina",true)+`
+  const umaMae=maes.length===1, usados=osDestinosUsados();
+  return topo("Nova ordem de serviço","Oficina, torneadora ou loja",true)+`
   <div class="cartao">
     ${umaMae?"":`<label for="os-fz">Qual fazenda?</label>
     <select id="os-fz"><option value="">— toque para escolher —</option>${maes.map(x=>`<option value="${esc(x.id)}"${r.unidadeId===x.id?" selected":""}>${esc(x.nome)}</option>`).join("")}</select>`}
@@ -12358,6 +12366,9 @@ function vOSForm(){
     <div class="chips"><button class="chip ${r.parada==="SIM"?"on":""}" data-os-parada="SIM">SIM</button><button class="chip ${r.parada==="NAO"?"on":""}" data-os-parada="NAO">NÃO</button></div>
     <label for="os-defeito">O que quebrou</label>
     <textarea id="os-defeito" rows="3" maxlength="600" placeholder="Do seu jeito. Exemplo: pino do engate">${esc(r.defeito)}</textarea>
+    <label for="os-destino">Para onde vai a OS</label>
+    ${usados.length?`<div class="chips" id="os-destinos">${usados.map(d=>`<button class="chip ${String(r.destino||"").trim().toLowerCase()===d.toLowerCase()?"on":""}" data-os-destino="${esc(d)}">${esc(d)}</button>`).join("")}</div>`:""}
+    <input id="os-destino" maxlength="60" autocomplete="off" value="${esc(r.destino||"")}" placeholder="Nome da oficina, torneadora ou loja">
     <label for="os-nome">Seu nome</label>
     <input id="os-nome" maxlength="60" autocomplete="name" value="${esc(r.solicitante)}" placeholder="Quem está pedindo">
   </div>
@@ -12372,20 +12383,24 @@ function vOSVer(o){
       <p class="mt">A máquina está parada? <b>${o.parada==="SIM"?"SIM":o.parada==="NAO"?"NÃO":"—"}</b></p>
       <p class="mt mut" style="font-size:.78rem;text-transform:uppercase;font-weight:600;letter-spacing:.04em">O que quebrou</p>
       <p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(o.defeito||"")}</p>
+      ${o.destino?`<p class="mt">Vai para: <b>${esc(o.destino)}</b></p>`:""}
       <p class="mt mut">Quem pediu: ${esc(o.solicitante||"—")}${o.abertaEm?" · aberta em "+esc(o.abertaEm):""}</p>
     </div>
     ${botaoAvanco("bt-os-zap",{rotulo:"📲 Enviar no WhatsApp", aria:"Enviar no WhatsApp", falta:o.numero?"":OS_FALTA_NUMERO, attrs:`data-os-zap="${esc(o.id)}"`})}
-    <p class="mut mt" style="font-size:.8rem">Vai o arquivo PDF da OS, pronto para imprimir. A oficina e quem recebe a peça preenchem o resto à caneta.</p>
+    <div id="os-zap-apos"></div>
+    <p class="mut mt" style="font-size:.8rem">Ao tocar, escolha o WhatsApp e depois a conversa. Vai o arquivo PDF da OS, pronto para imprimir; a oficina e quem recebe a peça preenchem o resto à caneta.</p>
     <button class="btn sec mt" data-voltar="1">‹ Voltar às OS</button>`;
 }
 /* depois de desenhar a tela "os": campos do pedido gravam no rascunho e o "Enviar OS" troca de estado NO LUGAR */
 function osLigar(){
-  const fz=$("#os-fz"), maq=$("#os-maq"), def=$("#os-defeito"), nome=$("#os-nome"), busca=$("#os-busca");
+  const fz=$("#os-fz"), maq=$("#os-maq"), def=$("#os-defeito"), nome=$("#os-nome"), busca=$("#os-busca"), dest=$("#os-destino");
+  const pintaDest=()=>document.querySelectorAll("#app [data-os-destino]").forEach(c=>c.classList.toggle("on", c.dataset.osDestino.toLowerCase()===String(osRasc.destino||"").trim().toLowerCase()));
   const grava=()=>{ osSalvarRasc(); atualizarAvanco("bt-os-enviar", osFalta(osRasc)); };
   if(fz) fz.onchange=()=>{ osRasc.unidadeId=fz.value; grava(); };
   if(maq) maq.oninput=()=>{ const v=maq.value.replace(/\D/g,""); if(v!==maq.value) maq.value=v; osRasc.maquinaNumero=v;
     const m=osMaqDoNumero(v), el=$("#os-maq-nome"); if(el) el.textContent=m?m.nome:""; grava(); };
   if(def) def.oninput=()=>{ osRasc.defeito=def.value; grava(); };
+  if(dest) dest.oninput=()=>{ osRasc.destino=dest.value; pintaDest(); grava(); };
   if(nome) nome.oninput=()=>{ osRasc.solicitante=nome.value; grava(); };
   if(busca) busca.oninput=()=>{ const q=busca.value.trim();
     document.querySelectorAll("#os-lista [data-os-linha]").forEach(li=>{ li.style.display = q ? (cadBate(q, li.dataset.nome)?"":"none") : ((li.dataset.osExtra&&!osVerTodas)?"none":""); }); };
@@ -12400,6 +12415,9 @@ function osClique(t,d){
   if(d.osParada && osRasc){ osRasc.parada=d.osParada;
     document.querySelectorAll("#app [data-os-parada]").forEach(c=>c.classList.toggle("on", c.dataset.osParada===osRasc.parada));
     osSalvarRasc(); atualizarAvanco("bt-os-enviar", osFalta(osRasc)); return true; }
+  if(d.osDestino && osRasc){ osRasc.destino=d.osDestino; const el=$("#os-destino"); if(el) el.value=d.osDestino;
+    document.querySelectorAll("#app [data-os-destino]").forEach(c=>c.classList.toggle("on", c.dataset.osDestino===d.osDestino));
+    osSalvarRasc(); atualizarAvanco("bt-os-enviar", osFalta(osRasc)); return true; }
   if(t.id==="bt-os-enviar"){ osEnviar(); return true; }
   if(d.osZap){ osMandarPdf(osReg(d.osZap), t); return true; }
   return false;
@@ -12409,15 +12427,15 @@ async function osEnviar(){
   const r=osRasc; if(!r) return;
   const falta=osFalta(r); if(falta){ atualizarAvanco("bt-os-enviar", falta); return; }
   const num=osSoDigitos(r.maquinaNumero), m=osMaqDoNumero(num), mae=osMaes().find(x=>x.id===r.unidadeId)||{id:r.unidadeId, nome:""};
-  const defeito=String(r.defeito).trim(), nome=String(r.solicitante).trim().replace(/\s+/g," ");
-  const ok=await perguntar({ pergunta:"Enviar a OS da máquina "+num+" para a oficina?", nao:"Revisar", sim:"Enviar OS", destaque:false,
+  const defeito=String(r.defeito).trim(), nome=String(r.solicitante).trim().replace(/\s+/g," "), destino=String(r.destino||"").trim().replace(/\s+/g," ");
+  const ok=await perguntar({ pergunta:"Enviar a OS da máquina "+num+" para "+destino+"?", nao:"Revisar", sim:"Enviar OS", destaque:false,
     detalhes:["Máquina "+num+(m?" — "+m.nome:""), "Parada: "+(r.parada==="SIM"?"SIM":"NÃO"), "O que quebrou: "+(defeito.length>140?defeito.slice(0,140)+"…":defeito),
       "Fazenda: "+mae.nome+" · pedido de "+nome, "Depois de enviada, a OS não é alterada."] });
   if(!ok || osRasc!==r) return;
   const agora=new Date();
   let abertaEm=""; try{ abertaEm=agora.toLocaleString("pt-BR",{timeZone:FUSO_BRT,day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}).replace(",",""); }catch(e){}
   const o={ id:"os"+uid(), numero:null, unidadeId:mae.id, fazendaNome:mae.nome, maquinaNumero:num, maquinaId:m?m.id:"", maquinaNome:m?m.nome:"",
-    data:hojeBRT(), parada:r.parada, defeito, solicitante:nome, criadoEm:agora.toISOString(), abertaEm, versao:APP_VERSAO };
+    data:hojeBRT(), parada:r.parada, defeito, destino, solicitante:nome, criadoEm:agora.toISOString(), abertaEm, versao:APP_VERSAO };
   osLista().push(o);
   osNomeLembrado=nome; Persist.set("bdf:osNome", nome);
   osFzLembrada=mae.id; Persist.set("bdf:osFz", mae.id);
@@ -12580,7 +12598,9 @@ function osPdf(o){
   rot(M+8,y+11,"O QUE QUEBROU");
   ls.forEach((l,i)=>txt(M+8,y+14+corpo+i*corpo*1.25,l,corpo,false,{bytes:true}));
   y+=altD; linha(M,y,M+IW,y);
-  rot(M+8,y+11,"QUEM PEDIU"); txt(M+8,y+23,o.solicitante||"",10,true,{max:IW-16});
+  if(o.destino){ rot(M+8,y+11,"QUEM PEDIU"); txt(M+8,y+23,o.solicitante||"",10,true,{max:IW/2-16});
+    rot(meio+8,y+11,"VAI PARA (OFICINA, TORNEADORA OU LOJA)"); txt(meio+8,y+23,o.destino,10,true,{max:IW/2-16}); linha(meio,y,meio,y+28); }
+  else { rot(M+8,y+11,"QUEM PEDIU"); txt(M+8,y+23,o.solicitante||"",10,true,{max:IW-16}); }
   y+=28; caixa(M,y1,IW,y-y1,1);
 
   /* 2 · oficina */
@@ -12624,15 +12644,23 @@ const osNomeArquivo=o=>"OS-"+osNum(o.numero)+"-maquina-"+(osSoDigitos(o.maquinaN
    aparelho que não compartilha arquivo baixa o PDF e a tela explica como anexar. Em nenhum caso texto. */
 function osMandarPdf(o, ancora){
   if(!o || !o.numero) return;
-  const bytes=osPdf(o), nome=osNomeArquivo(o);
+  const apos=$("#os-zap-apos"); if(apos) apos.innerHTML="";
+  let bytes=null; const nome=osNomeArquivo(o);
+  try{ bytes=osPdf(o); }catch(e){ avisoInline(ancora, "Este aparelho não conseguiu montar o arquivo da OS. Feche o aplicativo, abra de novo e toque outra vez."); return; }
+  /* v105: quando o aparelho não entrega o arquivo ao WhatsApp, o PDF é salvo e a tela oferece ABRIR o WhatsApp (sem texto
+     nenhum — o link não leva text) para a pessoa anexar o arquivo na conversa que quiser */
   const baixar=()=>{ try{
       const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})), a=document.createElement("a");
       a.href=url; a.download=nome; a.rel="noopener"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000);
-      avisoInline(ancora, "O arquivo "+nome+" foi salvo neste aparelho. Abra a conversa do WhatsApp e anexe o arquivo.");
+      const msg="O arquivo "+nome+" foi salvo neste aparelho. Abra o WhatsApp, escolha a conversa e anexe o arquivo.";
+      if(apos) apos.innerHTML=`<div class="aviso mt">${esc(msg)}</div><a class="btn sec mt" id="os-abrir-zap" href="https://wa.me/" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;min-height:44px;line-height:44px;padding-top:0;padding-bottom:0">Abrir o WhatsApp</a>`;
+      else avisoInline(ancora, msg);
     }catch(e){ avisoInline(ancora, "Este aparelho não conseguiu gerar o arquivo da OS. Tente de novo pelo navegador do celular."); } };
-  let arq=null; try{ arq=new File([bytes], nome, {type:"application/pdf"}); }catch(e){}
-  let pode=false; try{ pode=!!(arq && navigator.canShare && navigator.share && navigator.canShare({files:[arq]})); }catch(e){}
-  if(pode){ navigator.share({files:[arq]}).catch(e=>{ if(e && e.name!=="AbortError") baixar(); }); return; }
+  let arq=null; try{ arq=new File([bytes], nome, {type:"application/pdf", lastModified:Date.now()}); }catch(e){}
+  /* o iPhone antigo tem share mas não tem canShare: tenta o share de arquivo do mesmo jeito, dentro do toque */
+  let pode=false; try{ pode=!!(arq && navigator.share && (!navigator.canShare || navigator.canShare({files:[arq]}))); }catch(e){}
+  if(pode){ let pr=null; try{ pr=navigator.share({files:[arq]}); }catch(e){ baixar(); return; }
+    if(pr && pr.catch) pr.catch(e=>{ if(!(e && e.name==="AbortError")) baixar(); }); return; }
   baixar();
 }
 

@@ -1187,14 +1187,15 @@ Regra em CLAUDE.md, item c23. Toda tarefa que mexer na OS confere:
    repetir a fila não duplica. Sem número, a tela diz que a OS está guardada e
    o botão do WhatsApp fica inativo; com número, ativa NO LUGAR.
 5. **Só PDF:** o envio é `navigator.share({files:[arquivo]})` — sem `text`,
-   sem `title` — ou o download do arquivo com a explicação. Proibido `wa.me` e
+   sem `title` — ou o download do arquivo com a explicação e o botão "Abrir o
+   WhatsApp" (v105; `https://wa.me/` sem texto). Proibido `wa.me?text=` e
    qualquer resumo em texto. O PDF abre no `vendor/pdfjs` com 1 página A5, o
    número, a máquina e o defeito com acento; texto longo continua inteiro,
    dentro da folha.
 6. **Nenhum teste chama a função de verdade:** cada chamada com id novo gasta
    um número real de OS. O banco é simulado dentro da página.
 
-Conferência: `node scripts/teste_os.cjs` (52 provas) e
+Conferência: `node scripts/teste_os.cjs` (56 provas) e
 `scripts/checar-poluicao.cjs`, grupo "22. Ordem de serviço de máquina";
 `scripts/regressao_render.cjs` contra `origin/main`: só a tela de atividades,
 as casas (botão novo) e o número da versão mudam.

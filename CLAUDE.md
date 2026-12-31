@@ -1316,8 +1316,9 @@ atividades e a mesma porta (`portaOS()`) nas três casas.
 - **A conta é da máquina**, não da fazenda: o que identifica é o número
   pintado nela; a fazenda (sempre a fazenda-mãe, por id) entra só como "de
   onde a OS saiu".
-- **O pedido tem cinco coisas e nada mais** (número da máquina, dia
-  automático, parada SIM/NÃO, o que quebrou, quem pediu). Formulário para a
+- **O pedido tem seis coisas e nada mais** (número da máquina, dia
+  automático, parada SIM/NÃO, o que quebrou, para onde vai — oficina,
+  torneadora ou loja, pedido do Nilo na v105 — e quem pediu). Formulário para a
   roça leva "só o que é importante para a gestão": campo novo na OS só com
   pedido do Nilo.
 - **Quem numera é o banco** (`os_maquina_abrir`), nunca o aparelho. Sem o
@@ -1327,7 +1328,9 @@ atividades e a mesma porta (`portaOS()`) nas três casas.
   `wa.me?text=`, `navigator.share` com `text` ou `title`, resumo copiável. O
   PDF é gerado no aparelho por `osPdf` (sem biblioteca, síncrono — o iPhone
   exige o gesto do toque) e vai por `navigator.share({files:[…]})`; aparelho
-  que não compartilha arquivo BAIXA o PDF e a tela explica como anexar.
+  que não compartilha arquivo (ou recusa o arquivo) BAIXA o PDF, a tela
+  explica como anexar e oferece "Abrir o WhatsApp" (desde a v105; link
+  `https://wa.me/` SEM texto nenhum — abrir o aplicativo não é enviar texto).
 - **OS enviada não se edita nem se apaga** (cancelar, quando existir, é
   status). Por isso o envio tem a conferência do diálogo único.
 - Conferência: `node scripts/teste_os.cjs` (banco simulado, sem rede) e
