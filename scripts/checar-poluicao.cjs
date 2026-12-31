@@ -117,6 +117,10 @@
       texto lê "sem texto neste período" sem ação; "Números" é o conteúdo de
       antes em tela própria (filtro, lista, relatório com anterior/próximo,
       Compartilhar e PDF) e o voltar devolve um degrau por vez.
+  22. Ordem de serviço de máquina (v104): o cartão é o primeiro da tela de atividades (acima do Café); a casa do
+      gerente tem UMA porta; o pedido tem três campos e nasce com "Enviar OS" inativo dizendo a próxima ação, ativa
+      no lugar; conferência pelo diálogo único; OS sem número fica na fila e o botão do WhatsApp nasce inativo;
+      "‹ Voltar" devolve à casa. Prova completa (número do banco simulado, PDF): scripts/teste_os.cjs.
   21. Confinamento (v102; v103: diário por curral, multi-seleção com chips removíveis, tela do lote
       cheia em até 2 telas sem vermelho por falta de dado): a casa do gerente de confinamento (código VF-6318, unidade
       f22f) é medida como casa de gerente (régua de 7 dias, altura, visual); sem lote,
@@ -1111,6 +1115,46 @@ async function cenarioPos(browser, base, R, termos) {
   form.erros = erros.slice();
   form.decisao = await medirDecisao(page, '#bt-enviar-pos', 'input[data-pt="entradaLatas"]', null);
   R.telas.push(form);
+  await ctx.close();
+}
+
+/* ---------- 22. Ordem de serviço de máquina (v104) ----------
+   Porta na tela de atividades (Administrador) e na casa do gerente (código de uma unidade), tela da OS (lista),
+   pedido (medido como Cadastros: cabeçalho fixo com voltar e ação principal fixa no rodapé) e OS aberta sem número.
+   Sem rede: nenhuma chamada à função do banco acontece (cada uma consumiria um número real de OS). */
+async function cenarioOS(browser, base, R) {
+  const O = {};
+  const adm = await novaPagina(browser, base, { codigo: CODIGOS.ADMIN, chave: 'ADMIN' }, null);
+  await adm.page.evaluate(() => { sessao = null; ir('entrada'); }); await adm.page.waitForTimeout(200);
+  O.entrada = await adm.page.evaluate(() => { const bs = [...document.querySelectorAll('#app .perfil-btn')];
+    return { os: bs.findIndex(b => b.dataset.osAbrir !== undefined), cafe: bs.findIndex(b => b.dataset.atividade === 'CAFE'), alvo: bs[0] ? bs[0].getBoundingClientRect().height : 0 }; });
+  await adm.ctx.close();
+  const { page, ctx, erros } = await novaPagina(browser, base, { codigo: CODIGOS.f23, chave: 'f23' }, gerente('f23', 'CAFE'));
+  O.porta = await page.evaluate(() => { const b = [...document.querySelectorAll('#app [data-os-abrir]')]; return { n: b.length, alvo: b[0] ? b[0].getBoundingClientRect().height : 0, texto: b[0] ? b[0].textContent.trim() : '' }; });
+  await page.click('#app [data-os-abrir]'); await page.waitForTimeout(250);
+  const casa = await medirTela(page, 'Ordem de serviço (f23) — lista vazia', 'gerente'); casa.erros = erros.slice(); R.telas.push(casa);
+  O.vazio = await page.evaluate(() => document.querySelector('#app').innerText.replace(/\s+/g, ' '));
+  await page.click('#bt-os-nova'); await page.waitForTimeout(250);
+  const form = await medirTela(page, 'Ordem de serviço › Pedido (ao abrir)', 'cadastros', { tipo: 'detalhe', niveis: 2 }); form.erros = erros.slice(); R.telas.push(form);
+  O.form = await page.evaluate(() => { const b = document.querySelector('#bt-os-enviar'); b.__mesmo = true; b.click();
+    return { campos: [...document.querySelectorAll('#app input, #app textarea, #app select')].map(e => e.id), datas: document.querySelectorAll('#app input[type=date]').length,
+      inativo: b.classList.contains('acao-off') && b.getAttribute('aria-disabled') === 'true', falta: b.getAttribute('data-falta') || '', estilo: getComputedStyle(b).borderTopStyle, dialogo: !!document.querySelector('#dialogo'), texto: document.querySelector('#app').innerText.replace(/\s+/g, ' ') }; });
+  await page.fill('#os-maq', '45'); await page.click('#app [data-os-parada="SIM"]'); await page.fill('#os-defeito', 'pino do engate'); await page.fill('#os-nome', 'João'); await page.waitForTimeout(150);
+  O.ativo = await page.evaluate(() => { const b = document.querySelector('#bt-os-enviar'); return { ativo: !b.classList.contains('acao-off'), noLugar: b.__mesmo === true }; });
+  await page.click('#bt-os-enviar'); await page.waitForTimeout(200);
+  O.dialogo = await page.evaluate(() => { const d = document.querySelector('#dialogo'); if (!d) return null;
+    return { pergunta: d.querySelector('.pergunta').textContent, botoes: [...d.querySelectorAll('button')].map(b => ({ t: b.textContent.trim(), sec: b.classList.contains('sec') })), campos: d.querySelectorAll('input,textarea,select').length }; });
+  await page.click('#bt-dialogo-sim'); await page.waitForTimeout(600);
+  const ver = await medirTela(page, 'Ordem de serviço › OS aberta (sem número)', 'gerente'); ver.erros = erros.slice(); R.telas.push(ver);
+  O.ver = await page.evaluate(() => { const b = document.querySelector('#bt-os-zap');
+    return { inativo: !!b && b.classList.contains('acao-off'), falta: b ? b.getAttribute('data-falta') || '' : '', fila: syncFila.filter(x => x.t === 'os').length, texto: document.querySelector('#app').innerText.replace(/\s+/g, ' ') }; });
+  await page.click('#app .topo [data-voltar]'); await page.waitForTimeout(200);
+  const lista = await medirTela(page, 'Ordem de serviço (f23) — lista com uma OS', 'gerente'); lista.erros = erros.slice(); R.telas.push(lista);
+  await page.click('#app .topo [data-voltar]'); await page.waitForTimeout(200);
+  O.voltou = await page.evaluate(() => telaAtual);
+  O.nativos = await page.evaluate(() => window.__nativos || 0);
+  O.erros = erros.slice();
+  R.os = O;
   await ctx.close();
 }
 
@@ -2350,6 +2394,22 @@ function avaliar(R) {
     add(g, 'Nenhum confirm()/alert() nativo e nenhum erro de página no cenário', C.nativos === 0 && !C.erros.length, C.erros[0] || '');
   }
 
+
+  /* 22. Ordem de serviço de máquina (v104) */
+  if (R.os) {
+    const g = '22. Ordem de serviço de máquina: porta, pedido de cinco coisas, número do banco, envio só em PDF', O = R.os, f = O.form, d = O.dialogo;
+    add(g, 'Tela de atividades (Administrador) — o cartão "Ordem de serviço" é o primeiro, acima do Café, com alvo ≥ 44 px', O.entrada.os === 0 && O.entrada.cafe === 1 && O.entrada.alvo >= TOQUE_MIN, `OS na posição ${O.entrada.os + 1}, Café na ${O.entrada.cafe + 1}`);
+    add(g, 'Casa do gerente (código de uma unidade) — UMA porta para a OS, alvo ≥ 44 px', O.porta.n === 1 && O.porta.alvo >= TOQUE_MIN, `"${O.porta.texto}" · ${Math.round(O.porta.alvo)} px`);
+    add(g, 'Lista vazia pela função única, nomeando a fazenda, sem termo de cobrança', /Sem ordem de serviço registrada em Vereda Romaria\./.test(O.vazio) && !PLANO_PROIBIDO.test(O.vazio), '');
+    add(g, 'Pedido — só três campos (número da máquina, o que quebrou, nome), nenhum input type=date', f.campos.join(',') === 'os-maq,os-defeito,os-nome' && f.datas === 0, f.campos.join(' · '));
+    add(g, 'Pedido — "Enviar OS" nasce inativo com o visual do botão de perfil; o toque diz a próxima ação e não abre diálogo', f.inativo && f.estilo === 'dashed' && /número pintado na máquina/.test(f.falta) && !f.dialogo && !/obrigat|esqueceu|erro de valida/i.test(f.falta), `"${f.falta}"`);
+    add(g, 'Pedido — com os cinco dados o botão ativa no lugar (mesmo elemento)', O.ativo.ativo && O.ativo.noLugar, '');
+    add(g, 'Conferência pelo diálogo único — pergunta com "?", dois botões neutros, verbo no afirmativo, nenhum campo', !!d && /\?$/.test(d.pergunta) && !/tem certeza|!/i.test(d.pergunta) && d.botoes.length === 2 && d.botoes[1].t === 'Enviar OS' && d.botoes[0].t === 'Revisar' && d.botoes.every(b => b.sec) && d.campos === 0, d ? `"${d.pergunta}" · ${d.botoes.map(b => b.t).join(' / ')}` : 'diálogo não abriu');
+    add(g, 'OS sem número (offline) — fica na fila, a tela diz que está guardada e o botão do WhatsApp nasce inativo com o motivo', O.ver.fila === 1 && O.ver.inativo && /número da OS sai/.test(O.ver.falta) && /guardado neste aparelho/i.test(O.ver.texto) && !PLANO_PROIBIDO.test(O.ver.texto), `"${O.ver.falta}"`);
+    add(g, '"‹ Voltar" sobe um degrau por vez e sai para a casa de onde a pessoa veio (c20)', O.voltou === 'casa', O.voltou);
+    add(g, 'Nenhum confirm()/alert() nativo e nenhum erro de página no cenário', O.nativos === 0 && !O.erros.length, O.erros[0] || '');
+  }
+
   return itens.map((i, n) => Object.assign(i, { n })).sort((a, b) => a.grupo.localeCompare(b.grupo, 'pt-BR') || a.n - b.n);
 }
 
@@ -2378,6 +2438,7 @@ function relatorio(itens, R) {
     await cenarioBoletim(browser, base, R, 'Pecuária (f26 Água Santa)', 'f26', 'PECUARIA', termos);
     await cenarioPos(browser, base, R, termos);
     await cenarioConf(browser, base, R, termos);   /* v102 */
+    await cenarioOS(browser, base, R);             /* v104 */
     await cenarioDiretoria(browser, base, R);
     await cenarioCadastros(browser, base, R);
     /* v75: plano do dia nas três atividades + a variante do dia impedido pelo clima (café) */

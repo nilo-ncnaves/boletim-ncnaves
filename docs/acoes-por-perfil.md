@@ -65,6 +65,7 @@ DIRETORIA; **A** = ADMIN.
 | 15 | Novo prazo (chips +7 · +15 · fim do mês · próxima reunião) — **v91** | Ação rápida "⋯" das listas de Planejamento e folha da tarefa | D, A | G | **continuar oculta** | Repactuar prazo é decisão do escritório; para o gerente é ação administrativa (nunca esmaecida, regra fixa). Sem mudança de quem pode o quê: até a v90 a folha decidia com `if(papel)`; agora é `ACOES_PERFIL.tarefa_prazo`. |
 | 16 | Definir meta / Meta · N ha — **v91** | Ação rápida "⋯" das listas de Planejamento e folha da tarefa | D, A | G | **continuar oculta** | A meta em ha é da ata/escritório (v78); o gerente nunca digita meta (regra 2 do plano de safra). `ACOES_PERFIL.tarefa_meta`. |
 | 14 | 📋 Planejamento (área da reunião mensal e da semana) — **v77** | Entrada, painel | D, A | G, P | **continuar oculta** | A área lista tarefas de TODAS as unidades e as pendências com fornecedores — fora do domínio do gerente (condição 3) e com nome de outra fazenda no rótulo das listas (condição 2). O gerente já vê as tarefas DELE na faixa do topo do boletim e da casa, e responde num toque; não há nada para ele pedir a partir de um botão cinza. Densidade: a entrada da Diretoria já tem 3 botões, e cinza aqui não ajudaria ninguém. |
+| 17 | 🔧 Ordem de serviço (OS de máquina) — **v104** | Entrada (primeiro cartão, acima do Café) e casa do gerente, do pós-colheita e do confinamento | G, P, A e todo código que preenche (unidade, ATV, MIX) | D | **continuar oculta** | D é só leitura por desenho (mesma razão da linha 13). Aprovação do Nilo: o próprio pedido de 30/12/2026 ("pro funcionário preencher"). `ACOES_PERFIL.os_maquina`: pode quem não é só leitura e tem ao menos uma unidade no escopo. |
 
 Fora do escopo desta tarefa (não é regra de perfil): "Corrigir" some para
 o próprio gerente depois de 48 h e a tela já explica ("Prazo de correção
@@ -93,7 +94,7 @@ cinza em 4.
 Como ficou no index.html:
 - `ACOES_PERFIL` — catálogo: `boletim_atividade`, `pos_colheita`,
   `painel_diretoria`, `relatorios_diretoria`, `planejamento` (v77),
-  `escritorio` (todas
+  `os_maquina` (v104, linha #17), `escritorio` (todas
   `visivel: false`, linhas #1 a #5), `cadastros_painel` (#7),
   `corrigir_boletim` (#8, `ctx.prazo` = dentro das 48 h) e
   `marcar_visto` (#9). Cada entrada tem `pode(ctx)`, `visivel(ctx)` e,

@@ -1065,6 +1065,28 @@ registrar ali — o que ela mostra é o resultado do que já foi lançado).
 Sem nenhum desses padrões o app NÃO escolhe: mostra os quatro chips para a
 pessoa dizer o tipo, ou descartar.
 
+## Ordem de serviço de máquina (v104) — vocabulário do pedido
+Não é atividade de campo e não tem termo exclusivo: aparece igual para quem
+preenche café, grãos, pecuária, confinamento ou pós-colheita (CLAUDE.md, c23).
+O pedido tem cinco coisas — campo novo só com pedido do Nilo:
+
+| # | Rótulo na tela | Como entra | Chave gravada (`D.osMaquina` / payload de `os_maquina`) |
+|---|---|---|---|
+| 1 | Número da máquina | teclado numérico; nome do cadastro como conferência | `maquinaNumero` (só dígitos, sem zero à esquerda), `maquinaId`, `maquinaNome` |
+| 2 | Dia | automático (hoje em Brasília), só mostrado | `data` (AAAA-MM-DD) |
+| 3 | A máquina está parada? | chips SIM · NÃO | `parada` ("SIM" / "NAO") |
+| 4 | O que quebrou | texto livre, até 600 caracteres ("Do seu jeito. Exemplo: pino do engate") | `defeito` |
+| 5 | Seu nome | texto, lembrado no aparelho | `solicitante` |
+
+Fazenda de onde a OS saiu: `unidadeId` (id da FAZENDA-MÃE) e `fazendaNome` —
+sem campo quando o código enxerga uma fazenda só; "Qual fazenda?" (lista
+nativa das fazendas-mãe, sem repetição) quando enxerga várias. Número da OS:
+`numero`, dado pelo banco (mostrado com 4 dígitos: "OS nº 0012"). Rótulos do
+PDF (a OS em papel): "ORDEM DE SERVIÇO", "Nº DA OS", "1 · Pedido feito no
+aplicativo", "2 · A oficina preenche" (Pedido · Extra 1 · Extra 2 · Extra 3 ·
+TOTAL; "O que foi feito" · "Valor R$"), "3 · Quem recebe a peça de volta
+preenche" (Nome · Peça velha voltou · Ficou bom · Não ficou).
+
 ## Termos exclusivos por atividade (checagem de poluição)
 
 Lista oficial que `scripts/checar-poluicao.cjs` lê para procurar
