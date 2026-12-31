@@ -11866,7 +11866,10 @@ function syncEnfileirar(t,id){
   syncSalvarFila(); syncTudo();
 }
 async function syncEnviar(){
-  if(!syncAtivo()||!syncFila.length) return;
+  if(!syncAtivo()) return;
+  /* v104: rede de segurança — OS gravada sem número e fora da fila (aparelho fechou entre gravar e enfileirar) volta para a fila; OS vinda do banco sempre tem número */
+  osLista().forEach(o=>{ if(o && o.id && !o.numero && !naFila("os",o.id)) syncEnfileirar("os",o.id); });
+  if(!syncFila.length) return;
   const resto=[]; let mudou=false;
   for(const item of syncFila){
     let col, reg, corpo, conflito;

@@ -1194,7 +1194,7 @@ Regra em CLAUDE.md, item c23. Toda tarefa que mexer na OS confere:
 6. **Nenhum teste chama a função de verdade:** cada chamada com id novo gasta
    um número real de OS. O banco é simulado dentro da página.
 
-Conferência: `node scripts/teste_os.cjs` (51 provas) e
+Conferência: `node scripts/teste_os.cjs` (52 provas) e
 `scripts/checar-poluicao.cjs`, grupo "22. Ordem de serviço de máquina";
 `scripts/regressao_render.cjs` contra `origin/main`: só a tela de atividades,
 as casas (botão novo) e o número da versão mudam.

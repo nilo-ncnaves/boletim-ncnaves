@@ -320,6 +320,12 @@ const lerPdf = (p, expr) => p.evaluate(async e => {
     const rc = await rec.page.evaluate(() => ({ o: D.osMaquina[0], fila: syncFila.filter(x => x.t === 'os')[0] || {}, txt: document.querySelector('#app').innerText.replace(/\s+/g, ' '), zap: document.querySelector('#bt-os-zap').classList.contains('acao-off') }));
     ok('Confinamento (VF-6318): a casa tem a porta e a OS sai pela fazenda-mãe (Vereda), não pela unidade', rc0.papel === 'conf' && rc0.porta === 1 && rc.o.unidadeId === 'f22' && rc.o.fazendaNome === 'Vereda' && rc.o.parada === 'NAO' && rc.o.maquinaId === '', `${rc.o.unidadeId} · ${rc.o.fazendaNome}`);
     ok('Recusa do banco (401): a OS fica na fila com o código da recusa, a tela diz que nada se perdeu e o WhatsApp continua inativo', !rc.o.numero && rc.fila.http === 401 && rc.fila.tent >= 1 && /Aguardando envio/.test(rc.txt) && /respondeu 401/.test(rc.txt) && /Nada se perdeu/.test(rc.txt) && rc.zap && !PROIBIDO.test(rc.txt), rc.txt.slice(0, 200));
+    /* ---------- rede de segurança: OS local sem número e FORA da fila (aparelho fechou entre gravar e enfileirar) ---------- */
+    await rec.page.evaluate(() => { syncFila = syncFila.filter(x => x.t !== 'os'); syncSalvarFila(); window.__banco.modo = 'ok'; window.__banco.chamadas = []; });
+    const orf0 = await rec.page.evaluate(() => ({ num: D.osMaquina[0].numero, fila: syncFila.filter(x => x.t === 'os').length }));
+    await sincronizar(rec.page); await sincronizar(rec.page);
+    const orf = await rec.page.evaluate(() => ({ n: D.osMaquina.length, num: D.osMaquina[0].numero, id: D.osMaquina[0].id, fila: syncFila.filter(x => x.t === 'os').length, banco: Object.keys(window.__banco.os).length, noBanco: !!window.__banco.os[D.osMaquina[0].id], ch: window.__banco.chamadas.filter(c => !c.leitura).length, zap: document.querySelector('#bt-os-zap') ? document.querySelector('#bt-os-zap').classList.contains('acao-off') : null }));
+    ok('OS órfã (sem número e fora da fila) volta para a fila sozinha: recebe o número na sincronização seguinte, uma chamada só, sem duplicar', !orf0.num && orf0.fila === 0 && orf.num === 12 && orf.n === 1 && orf.fila === 0 && orf.banco === 1 && orf.noBanco && orf.ch === 1 && orf.zap === false, `antes: fila=${orf0.fila} · depois: nº=${orf.num} · chamadas=${orf.ch} · banco=${orf.banco}`);
     todosErros.push(...rec.erros); nativos.push(await rec.page.evaluate(() => window.__nativos)); await rec.ctx.close();
 
     /* ---------- j. Administrador: qual fazenda? ---------- */

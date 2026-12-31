@@ -120,6 +120,12 @@ checagem em docs/definicao-de-pronto.md, item 29.
   OS", sem destaque, o pedido nos detalhes) — depois de enviada a OS não é
   editada nem apagada nesta versão. **Confirmações do app: 20 → 21** (uma
   nova, pedida na tarefa; se o Nilo preferir sem ela, sai com uma linha).
+- **Rede de segurança da OS órfã.** No começo de cada rodada de envio
+  (`syncEnviar`, mesmo com a fila vazia), toda OS de `osLista()` sem número
+  que não esteja na `syncFila` volta para a fila (tipo `"os"`) — cobre o
+  aparelho que fechou entre gravar a OS e enfileirá-la. OS vinda do banco
+  sempre tem número, então só as locais entram; o mesmo id devolve o mesmo
+  número, sem duplicar.
 - **Número é do banco (c16).** A OS é gravada no aparelho (`D.osMaquina`, id
   do aparelho) e entra na MESMA fila offline, tipo novo `"os"`. Na fila, esse
   tipo chama a função `os_maquina_abrir` (POST `/rest/v1/rpc/…`, corpo
@@ -159,7 +165,7 @@ checagem em docs/definicao-de-pronto.md, item 29.
 - **O que ficou de fora (sugestões, não construídas):** registrar no app a
   volta da peça (passo 3), cancelar OS por status, lista de OS no painel da
   Diretoria. Ver PENDÊNCIAS.
-- **Provas:** `node scripts/teste_os.cjs` (51 provas, sem rede, banco
+- **Provas:** `node scripts/teste_os.cjs` (52 provas, sem rede, banco
   simulado — nenhum teste chama a função de verdade, porque cada chamada com
   id novo gasta um número real); `scripts/checar-poluicao.cjs`, grupo "22.
   Ordem de serviço de máquina"; `scripts/regressao_render.cjs` contra
