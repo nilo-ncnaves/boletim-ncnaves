@@ -4,7 +4,7 @@ Fotografia atual do Boletim NCNaves. TODA tarefa que mudar
 comportamento, catálogo, chave ou versão DEVE atualizar este arquivo
 no mesmo pull request (regra no CLAUDE.md).
 
-**Versão atual: v105** (rodapé da tela inicial + cache do sw.js).
+**Versão atual: v106** (rodapé da tela inicial + cache do sw.js).
 
 ## Unidades operacionais (fazenda física + atividade)
 - ☕ Café: Água Limpa (f01), Rio Preto-Lagamar — Café (f03c),
@@ -105,6 +105,19 @@ checagem em docs/definicao-de-pronto.md, item 29.
   "Qual fazenda?" na lista nativa das fazendas-mãe sem repetição (Vereda uma
   vez, não três); vem escolhida a fazenda da casa aberta ou a da última OS do
   aparelho (`bdf:osFz`). Grava `unidadeId` = id da fazenda-mãe e `fazendaNome`.
+- **v106 (31/12/2026, decisão do Nilo): a OS é NOSSA — o prestador de serviço
+  não escreve nela.** Saiu da folha a faixa "2 · A oficina preenche" (Pedido,
+  Extra 1–3, TOTAL, "O que foi feito", "Valor R$"). A folha passou a ter:
+  1 · Pedido feito no aplicativo (igual); 2 · Autorização — só a nossa empresa
+  preenche (quem autorizou, valor orçado, data); 3 · Recebimento — quem recebe
+  o serviço de volta (nome, peça velha voltou, ficou bom, não ficou);
+  4 · Fechamento — escritório (nº da nota, valor final, data); e o aviso
+  "PRESTADOR DE SERVIÇO: não escreva nesta OS… A nota deve trazer o número
+  desta OS. Serviço extra só com autorização do Grupo LGS." As faixas 2 a 4
+  continuam em branco no PDF (à caneta, por gente nossa): autorização,
+  recebimento e fechamento DENTRO do app ficam como próxima etapa (PENDÊNCIAS).
+  A OS vai para quem o funcionário escolher (grupo com controladoria,
+  escritório e oficina, ou direto ao escritório) — a tela diz isso.
 - **v105 (31/12/2026, pedido do Nilo depois do primeiro teste):** (1) campo
   novo **"Para onde vai a OS"** (nome da oficina, torneadora ou loja; texto
   até 60 caracteres, chave `destino` no payload — sem mudança no banco; os
@@ -163,9 +176,9 @@ checagem em docs/definicao-de-pronto.md, item 29.
 - **PDF — o único formato de envio.** `osPdf(o)`: gerador mínimo escrito no
   próprio index.html (PDF 1.4, Helvetica e Helvetica-Bold em WinAnsi, uma
   página A5 em pé, síncrono, sem biblioteca), reproduzindo a OS em papel:
-  cabeçalho com "Nº DA OS", passo 1 preenchido pelo app, passos 2 (oficina:
-  Pedido, Extra 1–3, TOTAL) e 3 (quem recebe a peça: Nome, Peça velha voltou,
-  Ficou bom, Não ficou) em branco para a caneta, rodapé "OS aberta pelo
+  cabeçalho com "Nº DA OS", passo 1 preenchido pelo app, faixas 2 (autorização), 3 (recebimento) e 4
+  (fechamento) em branco para a caneta de gente NOSSA (v106; até a v105 a
+  faixa 2 era da oficina), aviso ao prestador, rodapé "OS aberta pelo
   aplicativo Boletim em dd/mm/aaaa HH:MM". Texto longo quebra por palavra e, se
   preciso, diminui o corpo — nunca vaza da moldura nem some. Arquivo
   `OS-0012-maquina-45.pdf`. `osMandarPdf`: `navigator.share({files:[arquivo]})`

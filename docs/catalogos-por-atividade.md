@@ -1084,9 +1084,12 @@ sem campo quando o código enxerga uma fazenda só; "Qual fazenda?" (lista
 nativa das fazendas-mãe, sem repetição) quando enxerga várias. Número da OS:
 `numero`, dado pelo banco (mostrado com 4 dígitos: "OS nº 0012"). Rótulos do
 PDF (a OS em papel): "ORDEM DE SERVIÇO", "Nº DA OS", "1 · Pedido feito no
-aplicativo", "2 · A oficina preenche" (Pedido · Extra 1 · Extra 2 · Extra 3 ·
-TOTAL; "O que foi feito" · "Valor R$"), "3 · Quem recebe a peça de volta
-preenche" (Nome · Peça velha voltou · Ficou bom · Não ficou).
+aplicativo" e, desde a v106 (a OS é nossa; o prestador não escreve nela),
+"2 · Autorização — só a nossa empresa preenche" (Quem autorizou · Valor orçado
+R$ · Data), "3 · Recebimento — quem recebe o serviço de volta" (Nome · Peça
+velha voltou · Ficou bom · Não ficou), "4 · Fechamento — escritório" (Nº da
+nota · Valor final R$ · Data) e o aviso "PRESTADOR DE SERVIÇO: não escreva
+nesta OS…". Até a v105 a faixa 2 era "A oficina preenche" (retirada).
 
 ## Termos exclusivos por atividade (checagem de poluição)
 
